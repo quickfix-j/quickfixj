@@ -103,7 +103,7 @@
     	<jcstress.version>0.16</jcstress.version>
     	<hsqldb.version>1.8.0.10</hsqldb.version>
 		<netty.version>4.2.21.Final</netty.version>
-		<class-pruner-plugin.version>3.0.2</class-pruner-plugin.version>
+		<class-pruner-plugin.version>3.0.3</class-pruner-plugin.version>
 	</properties>
 
    <dependencyManagement>
