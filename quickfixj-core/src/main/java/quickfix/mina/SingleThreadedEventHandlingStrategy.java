@@ -55,7 +55,7 @@ public class SingleThreadedEventHandlingStrategy implements EventHandlingStrateg
     public SingleThreadedEventHandlingStrategy(SessionConnector connector, int queueLowerWatermark, int queueUpperWatermark) {
         sessionConnector = connector;
         eventQueue = new LinkedBlockingQueue<>();
-        if (queueLowerWatermark > 0 && queueUpperWatermark > 0) {
+        if (queueLowerWatermark >= 0 && queueUpperWatermark > 0) {
             queueTracker = newMultiSessionWatermarkTracker(eventQueue, queueLowerWatermark, queueUpperWatermark,
                     evt -> evt.quickfixSession);
         } else {
