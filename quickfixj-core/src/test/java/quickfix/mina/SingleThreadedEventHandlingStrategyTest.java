@@ -22,6 +22,7 @@ package quickfix.mina;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import quickfix.Application;
 import quickfix.ConfigError;
@@ -29,8 +30,10 @@ import quickfix.DefaultMessageFactory;
 import quickfix.DefaultSessionFactory;
 import quickfix.FixVersions;
 import quickfix.MemoryStoreFactory;
+import quickfix.Message;
 import quickfix.RuntimeError;
 import quickfix.SLF4JLogFactory;
+import quickfix.Session;
 import quickfix.SessionFactory;
 import quickfix.SessionID;
 import quickfix.SessionSettings;
@@ -133,6 +136,26 @@ public class SingleThreadedEventHandlingStrategyTest {
             }
         }
 
+    }
+
+    @Test(timeout = 10000)
+    public void testStopWaitsForQueuedMessages() throws Exception {
+        final SessionConnector connector = new SessionConnectorUnderTest(new SessionSettings(), sessionFactory);
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getSessionID()).thenReturn(new SessionID(FixVersions.BEGINSTRING_FIX44, "ISLD", "TW"));
+        connector.addDynamicSession(session);
+        final Message message = new Message();
+
+        ehs = new SingleThreadedEventHandlingStrategy(connector, 1000);
+        ehs.blockInThread();
+        ehs.onMessage(session, message);
+        ehs.stopHandlingMessages(true);
+
+        final InOrder order = Mockito.inOrder(session);
+        order.verify(session).next(message);
+        order.verify(session).next(EventHandlingStrategy.END_OF_STREAM);
+        Assert.assertEquals(0, ehs.getQueueSize());
+        assertQFJMessageProcessorThreads(0);
     }
 
     @Test
