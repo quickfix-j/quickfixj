@@ -80,6 +80,20 @@ public class FieldMapTest {
     }
 
     @Test
+    public void testMessageCloneKeepsGroupCountIndependent() throws Exception {
+        Message original = new Message();
+        Group group = new Group(73, 11);
+        group.setString(11, "A");
+        original.addGroup(group);
+
+        Message copy = (Message) original.clone();
+        copy.addGroup(group);
+
+        assertEquals(1, original.getInt(73));
+        assertEquals(2, copy.getInt(73));
+    }
+
+    @Test
     public void testGroupChecksumMatchesMessageUtils() {
         FieldMap map = new Message();
         Group group = new Group(73, 11);
