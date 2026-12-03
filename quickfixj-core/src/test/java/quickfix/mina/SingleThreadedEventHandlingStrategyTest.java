@@ -39,6 +39,8 @@ import quickfix.SessionID;
 import quickfix.SessionSettings;
 import quickfix.SocketAcceptor;
 import quickfix.SocketInitiator;
+import quickfix.SystemTime;
+import quickfix.SystemTimeSource;
 import quickfix.UnitTestApplication;
 
 import java.lang.management.ManagementFactory;
@@ -191,6 +193,38 @@ public class SingleThreadedEventHandlingStrategyTest {
             ehs.blockInThread();
             assertTrue(connector.checkSessionTimerRunning());
             ehs.stopHandlingMessages(true);
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void testSessionTimerGracePeriod() throws Exception {
+        final SessionConnector connector = Mockito.spy(
+                new SessionConnectorUnderTest(new SessionSettings(), sessionFactory));
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getSessionID()).thenReturn(new SessionID(FixVersions.BEGINSTRING_FIX44, "ISLD", "TW"));
+        Mockito.when(session.isLoggedOn()).thenReturn(true);
+        connector.addDynamicSession(session);
+
+        final SystemTimeSource timeSource = Mockito.mock(SystemTimeSource.class);
+        Mockito.when(timeSource.getTime()).thenReturn(10000L);
+        SystemTime.setTimeSource(timeSource);
+        try {
+            ehs = new SingleThreadedEventHandlingStrategy(connector, 1000);
+            ehs.blockInThread();
+            ehs.stopHandlingMessages(true);
+            Mockito.verify(connector, Mockito.never()).stopSessionTimer();
+
+            Mockito.when(timeSource.getTime()).thenReturn(15000L);
+            ehs.blockInThread();
+            ehs.stopHandlingMessages(true);
+            Mockito.verify(connector, Mockito.never()).stopSessionTimer();
+
+            Mockito.when(timeSource.getTime()).thenReturn(15001L);
+            ehs.blockInThread();
+            ehs.stopHandlingMessages(true);
+            Mockito.verify(connector).stopSessionTimer();
+        } finally {
+            SystemTime.setTimeSource(null);
         }
     }
 
