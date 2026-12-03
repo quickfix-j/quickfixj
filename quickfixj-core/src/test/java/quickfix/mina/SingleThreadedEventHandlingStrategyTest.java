@@ -311,6 +311,11 @@ public class SingleThreadedEventHandlingStrategyTest {
                 "queueTracker",
                 QueueTracker.class) instanceof WatermarkTracker);
 
+        assertTrue(getField(
+                new SingleThreadedEventHandlingStrategy(null, 0, 43),
+                "queueTracker",
+                QueueTracker.class) instanceof WatermarkTracker);
+
         assertFalse(getField(
                 new SingleThreadedEventHandlingStrategy(null, -1, -1),
                 "queueTracker",

@@ -307,6 +307,12 @@ public class ThreadPerSessionEventHandlingStrategyTest {
                 "queueTracker",
                 QueueTracker.class) instanceof WatermarkTracker);
 
+        assertTrue(getField(
+                new ThreadPerSessionEventHandlingStrategy(null, 0, 43)
+                        .createDispatcherThread(quickfixSession),
+                "queueTracker",
+                QueueTracker.class) instanceof WatermarkTracker);
+
         assertFalse(getField(
                 new ThreadPerSessionEventHandlingStrategy(null, -1, -1)
                         .createDispatcherThread(quickfixSession),
