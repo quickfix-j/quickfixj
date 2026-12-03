@@ -186,7 +186,7 @@ public class ThreadPerSessionEventHandlingStrategy implements EventHandlingStrat
                 queueTracker = newDefaultQueueTracker(messages);
             } else {
                 messages = new LinkedBlockingQueue<>();
-                if (queueLowerWatermark > 0 && queueUpperWatermark > 0) {
+                if (queueLowerWatermark >= 0 && queueUpperWatermark > 0) {
                     queueTracker = newSingleSessionWatermarkTracker(messages, queueLowerWatermark, queueUpperWatermark,
                             quickfixSession);
                 } else {
