@@ -21,12 +21,15 @@ package quickfix;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import quickfix.field.MsgType;
 import quickfix.field.TestReqID;
 import quickfix.fix42.TestRequest;
 import quickfix.mina.ProtocolFactory;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.apache.mina.util.AvailablePortFinder;
@@ -170,9 +173,9 @@ public class MultiAcceptorTest {
     }
 
     private static class TestAcceptorApplication extends ApplicationAdapter {
-        private final HashMap<SessionID, Message> sessionMessages = new HashMap<>();
+        private final Map<SessionID, Message> sessionMessages = new ConcurrentHashMap<>();
         private final CountDownLatch logonLatch;
-        private CountDownLatch messageLatch;
+        private volatile CountDownLatch messageLatch;
 
         public TestAcceptorApplication(int countDown) {
             logonLatch = new CountDownLatch(countDown);
@@ -185,9 +188,14 @@ public class MultiAcceptorTest {
 
         public void fromAdmin(Message message, SessionID sessionId) throws FieldNotFound,
                 IncorrectDataFormat, IncorrectTagValue, RejectLogon {
+            // ignore other admin messages (e.g. Logon, Heartbeat) that could overwrite the TestRequest
+            if (!MsgType.TEST_REQUEST.equals(message.getHeader().getString(MsgType.FIELD))) {
+                return;
+            }
             sessionMessages.put(sessionId, message);
-            if (messageLatch != null) {
-                messageLatch.countDown();
+            CountDownLatch latch = getMessageLatch();
+            if (latch != null) {
+                latch.countDown();
             }
         }
 
@@ -204,18 +212,24 @@ public class MultiAcceptorTest {
 
         public void waitForLogon() {
             try {
-                logonLatch.await(20, TimeUnit.SECONDS);
+                if (!logonLatch.await(20, TimeUnit.SECONDS)) {
+                    fail("Timed out waiting for logon");
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 fail(e.getMessage());
             }
         }
 
-        public synchronized void setMessageLatch(CountDownLatch messageLatch) {
+        public void setMessageLatch(CountDownLatch messageLatch) {
             this.messageLatch = messageLatch;
         }
 
-        public synchronized void waitForMessages() {
+        private CountDownLatch getMessageLatch() {
+            return messageLatch;
+        }
+
+        public void waitForMessages() {
             try {
                 if (!messageLatch.await(20, TimeUnit.SECONDS)) {
                     fail("Timed out waiting for message");
