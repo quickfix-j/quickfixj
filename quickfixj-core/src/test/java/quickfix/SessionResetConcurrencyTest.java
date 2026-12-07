@@ -6,6 +6,7 @@ import org.junit.rules.TemporaryFolder;
 import quickfix.field.ClOrdID;
 import quickfix.field.MsgType;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -98,7 +99,11 @@ public class SessionResetConcurrencyTest {
         final int next = store.getNextSenderMsgSeqNum();
         for (int seq = 1; seq < next; seq++) {
             final List<String> stored = new ArrayList<>();
-            store.get(seq, seq, stored);
+            try {
+                store.get(seq, seq, stored);
+            } catch (final IOException e) {
+                return "sequence number " + seq + " unreadable: " + e;
+            }
             if (stored.size() != 1) {
                 return "sequence number " + seq + " holds " + stored.size() + " messages";
             }
