@@ -38,7 +38,7 @@ public class SessionResetConcurrencyTest {
         final List<String> problems = new ArrayList<>();
         try (Session session = new SessionFactoryTestSupport.Builder()
                 .setSessionId(sessionID)
-                .setApplication(new UnitTestApplication())
+                .setApplication(new ApplicationAdapter())
                 .setIsInitiator(true)
                 .setMessageStoreFactory(new FileStoreFactory(settings))
                 .setPersistMessages(true)
