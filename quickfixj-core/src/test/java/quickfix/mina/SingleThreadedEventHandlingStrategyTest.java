@@ -327,6 +327,16 @@ public class SingleThreadedEventHandlingStrategyTest {
                 QueueTracker.class) instanceof WatermarkTracker);
     }
 
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkAboveUpper() {
+        new SingleThreadedEventHandlingStrategy(null, 50, 10);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkEqualToUpper() {
+        new SingleThreadedEventHandlingStrategy(null, 10, 10);
+    }
+
     private SocketAcceptor createAcceptor(int i) throws ConfigError {
         Map<Object, Object> acceptorProperties = new HashMap<>();
         acceptorProperties.put("ConnectionType", "acceptor");

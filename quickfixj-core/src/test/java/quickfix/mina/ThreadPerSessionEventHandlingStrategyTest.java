@@ -326,6 +326,18 @@ public class ThreadPerSessionEventHandlingStrategyTest {
                 QueueTracker.class) instanceof WatermarkTracker);
     }
 
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkAboveUpper() {
+        final Session quickfixSession = mock(Session.class, withSettings().defaultAnswer(RETURNS_DEEP_STUBS));
+        new ThreadPerSessionEventHandlingStrategy(null, 50, 10).createDispatcherThread(quickfixSession);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkEqualToUpper() {
+        final Session quickfixSession = mock(Session.class, withSettings().defaultAnswer(RETURNS_DEEP_STUBS));
+        new ThreadPerSessionEventHandlingStrategy(null, 10, 10).createDispatcherThread(quickfixSession);
+    }
+
     private Session setUpSession(SessionID sessionID) throws ConfigError {
         final UnitTestApplication application = new UnitTestApplication();
         return setUpSession(sessionID, application);
