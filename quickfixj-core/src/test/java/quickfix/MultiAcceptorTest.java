@@ -21,12 +21,15 @@ package quickfix;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import quickfix.field.MsgType;
 import quickfix.field.TestReqID;
 import quickfix.fix42.TestRequest;
 import quickfix.mina.ProtocolFactory;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.apache.mina.util.AvailablePortFinder;
@@ -152,17 +155,44 @@ public class MultiAcceptorTest {
         acceptor.stop(true);
     }
 
+    @Test
+    public void testOnlyMatchingHeartbeatReleasesWait() throws Exception {
+        testAcceptorApplication = new TestAcceptorApplication(0);
+        SessionID sessionID = getSessionIDForClient(1);
+        CountDownLatch latch = new CountDownLatch(1);
+        testAcceptorApplication.setMessageLatch(sessionID, "TEST1", latch);
+
+        testAcceptorApplication.fromAdmin(new quickfix.fix42.Heartbeat(), sessionID);
+        TestRequest request = new TestRequest();
+        request.set(new TestReqID("TEST1"));
+        testAcceptorApplication.fromAdmin(request, sessionID);
+        quickfix.fix42.Heartbeat heartbeat = new quickfix.fix42.Heartbeat();
+        heartbeat.set(new TestReqID("OTHER"));
+        testAcceptorApplication.fromAdmin(heartbeat, sessionID);
+        heartbeat.set(new TestReqID("TEST1"));
+        testAcceptorApplication.fromAdmin(heartbeat, getSessionIDForClient(2));
+        assertEquals(1, latch.getCount());
+
+        testAcceptorApplication.fromAdmin(heartbeat, sessionID);
+        assertEquals(0, latch.getCount());
+        testAcceptorApplication.fromAdmin(new quickfix.fix42.Heartbeat(), sessionID);
+        quickfix.fix42.Heartbeat otherHeartbeat = new quickfix.fix42.Heartbeat();
+        otherHeartbeat.set(new TestReqID("OTHER"));
+        testAcceptorApplication.fromAdmin(otherHeartbeat, sessionID);
+        testAcceptorApplication.assertHeartbeatOnSession("TEST1", sessionID);
+    }
+
     private void doSessionDispatchingTest(int i) throws SessionNotFound, InterruptedException,
             FieldNotFound {
         TestRequest message = new TestRequest();
         message.set(new TestReqID("TEST" + i));
         SessionID sessionID = getSessionIDForClient(i);
 
-        testAcceptorApplication.setMessageLatch(new CountDownLatch(1));
+        testAcceptorApplication.setMessageLatch(sessionID, "TEST" + i, new CountDownLatch(1));
         Session.sendToTarget(message, sessionID);
 
         testAcceptorApplication.waitForMessages();
-        testAcceptorApplication.assertTestRequestOnSession("TEST" + i, sessionID);
+        testAcceptorApplication.assertHeartbeatOnSession("TEST" + i, sessionID);
     }
 
     private SessionID getSessionIDForClient(int i) {
@@ -170,9 +200,22 @@ public class MultiAcceptorTest {
     }
 
     private static class TestAcceptorApplication extends ApplicationAdapter {
-        private final HashMap<SessionID, Message> sessionMessages = new HashMap<>();
+        private final Map<SessionID, Message> sessionMessages = new ConcurrentHashMap<>();
         private final CountDownLatch logonLatch;
-        private CountDownLatch messageLatch;
+        private volatile ExpectedHeartbeat expectedHeartbeat;
+
+        private static class ExpectedHeartbeat {
+            private final SessionID sessionID;
+            private final String testReqID;
+            private final CountDownLatch latch;
+            private volatile Message message;
+
+            private ExpectedHeartbeat(SessionID sessionID, String testReqID, CountDownLatch latch) {
+                this.sessionID = sessionID;
+                this.testReqID = testReqID;
+                this.latch = latch;
+            }
+        }
 
         public TestAcceptorApplication(int countDown) {
             logonLatch = new CountDownLatch(countDown);
@@ -185,17 +228,27 @@ public class MultiAcceptorTest {
 
         public void fromAdmin(Message message, SessionID sessionId) throws FieldNotFound,
                 IncorrectDataFormat, IncorrectTagValue, RejectLogon {
+            String msgType = message.getHeader().getString(MsgType.FIELD);
+            if ((!MsgType.HEARTBEAT.equals(msgType) && !MsgType.TEST_REQUEST.equals(msgType))
+                    || !message.isSetField(TestReqID.FIELD)) {
+                return;
+            }
             sessionMessages.put(sessionId, message);
-            if (messageLatch != null) {
-                messageLatch.countDown();
+            ExpectedHeartbeat expected = expectedHeartbeat;
+            if (expected != null && MsgType.HEARTBEAT.equals(msgType)
+                    && expected.sessionID.equals(sessionId)
+                    && expected.testReqID.equals(message.getString(TestReqID.FIELD))) {
+                expected.message = message;
+                expected.latch.countDown();
             }
         }
 
-        public void assertTestRequestOnSession(String text, SessionID sessionID)
+        public void assertHeartbeatOnSession(String text, SessionID sessionID)
                 throws FieldNotFound {
-            Message testRequest = sessionMessages.get(sessionID);
-            assertNotNull("no message", testRequest);
-            assertEquals("wrong message", text, testRequest.getString(TestReqID.FIELD));
+            ExpectedHeartbeat expected = expectedHeartbeat;
+            assertEquals("wrong session", sessionID, expected.sessionID);
+            assertNotNull("no message", expected.message);
+            assertEquals("wrong message", text, expected.message.getString(TestReqID.FIELD));
         }
 
         public void assertNoMessages(SessionID sessionID) {
@@ -204,20 +257,22 @@ public class MultiAcceptorTest {
 
         public void waitForLogon() {
             try {
-                logonLatch.await(20, TimeUnit.SECONDS);
+                if (!logonLatch.await(20, TimeUnit.SECONDS)) {
+                    fail("Timed out waiting for logon");
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 fail(e.getMessage());
             }
         }
 
-        public synchronized void setMessageLatch(CountDownLatch messageLatch) {
-            this.messageLatch = messageLatch;
+        public void setMessageLatch(SessionID sessionID, String testReqID, CountDownLatch messageLatch) {
+            expectedHeartbeat = new ExpectedHeartbeat(sessionID, testReqID, messageLatch);
         }
 
-        public synchronized void waitForMessages() {
+        public void waitForMessages() {
             try {
-                if (!messageLatch.await(20, TimeUnit.SECONDS)) {
+                if (!expectedHeartbeat.latch.await(20, TimeUnit.SECONDS)) {
                     fail("Timed out waiting for message");
                 }
             } catch (InterruptedException e) {
