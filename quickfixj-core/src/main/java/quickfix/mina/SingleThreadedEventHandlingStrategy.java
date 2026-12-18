@@ -87,25 +87,25 @@ public class SingleThreadedEventHandlingStrategy implements EventHandlingStrateg
 
     private void block() {
         while (true) {
-            synchronized (this) {
-                if (isStopped) {
-                    if (!eventQueue.isEmpty()) {
-                        final List<SessionMessageEvent> tempList = new ArrayList<>(eventQueue.size());
-                        queueTracker.drainTo(tempList);
-                        for (SessionMessageEvent event : tempList) {
-                            event.processMessage();
-                        }
+            // The processing thread must remain free to drain the queue while shutdown
+            // enqueues its end-of-stream events. The stopped flag is volatile.
+            if (isStopped) {
+                if (!eventQueue.isEmpty()) {
+                    final List<SessionMessageEvent> tempList = new ArrayList<>(eventQueue.size());
+                    queueTracker.drainTo(tempList);
+                    for (SessionMessageEvent event : tempList) {
+                        event.processMessage();
                     }
-                    if (stopTime == 0) {
-                        stopTime = SystemTime.currentTimeMillis();
-                    }
-                    if (!sessionConnector.isLoggedOn() || SystemTime.currentTimeMillis() - stopTime > 5000L) {
-                        sessionConnector.stopSessionTimer();
-                        // reset the stoptime
-                        stopTime = 0;
-                    }
-                    return;
                 }
+                if (stopTime == 0) {
+                    stopTime = SystemTime.currentTimeMillis();
+                }
+                if (!sessionConnector.isLoggedOn() || SystemTime.currentTimeMillis() - stopTime > 5000L) {
+                    sessionConnector.stopSessionTimer();
+                    // reset the stoptime
+                    stopTime = 0;
+                }
+                return;
             }
             try {
                 SessionMessageEvent event = getMessage();
