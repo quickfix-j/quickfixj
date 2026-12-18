@@ -683,7 +683,7 @@ public class SessionSettings {
             final String variable = m.group(1);
             final String variableValue = variableValues.getProperty(variable);
             if (variableValue != null) {
-                m.appendReplacement(buffer, variableValue);
+                m.appendReplacement(buffer, Matcher.quoteReplacement(variableValue));
             }
         }
         m.appendTail(buffer);
