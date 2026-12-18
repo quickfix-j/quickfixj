@@ -465,15 +465,10 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
-					<forkCount>0</forkCount>
 					<systemPropertyVariables>
 						<buildDirectory>${project.build.directory}</buildDirectory>
 					</systemPropertyVariables>
 				</configuration>
-				<!-- exceptions have been seen in gitHub actions windows builds
-				[INFO] Running quickfix.SerializationTest
-				Warning:  Corrupted STDOUT by directly writing to native stream in forked JVM 1. ...
-				 -->
 			</plugin>
 		</plugins>
 	</build>
