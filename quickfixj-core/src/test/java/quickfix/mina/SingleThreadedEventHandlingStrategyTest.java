@@ -311,10 +311,30 @@ public class SingleThreadedEventHandlingStrategyTest {
                 "queueTracker",
                 QueueTracker.class) instanceof WatermarkTracker);
 
+        assertTrue(getField(
+                new SingleThreadedEventHandlingStrategy(null, 0, 43),
+                "queueTracker",
+                QueueTracker.class) instanceof WatermarkTracker);
+
+        assertFalse(getField(
+                new SingleThreadedEventHandlingStrategy(null, 0, 0),
+                "queueTracker",
+                QueueTracker.class) instanceof WatermarkTracker);
+
         assertFalse(getField(
                 new SingleThreadedEventHandlingStrategy(null, -1, -1),
                 "queueTracker",
                 QueueTracker.class) instanceof WatermarkTracker);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkAboveUpper() {
+        new SingleThreadedEventHandlingStrategy(null, 50, 10);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectLowerWatermarkEqualToUpper() {
+        new SingleThreadedEventHandlingStrategy(null, 10, 10);
     }
 
     private SocketAcceptor createAcceptor(int i) throws ConfigError {
