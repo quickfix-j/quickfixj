@@ -90,11 +90,30 @@ public class WatermarkTracker<E,S> implements QueueTracker<E> {
         return new WatermarkTracker<>(queue, lowerWatermark, upperWatermark, classifier, onLowerWatermarkCrossed, onUpperWatermarkCrossed);
     }
 
+    /**
+     * Validates the watermark bounds shared by every construction path. A tracker only ever makes
+     * progress when the backlog can fall from the upper watermark back down to the lower one, so the
+     * lower watermark must be non-negative and strictly below the upper watermark. A lower watermark
+     * greater than or equal to the upper one is a misconfiguration (e.g. the two values swapped):
+     * once the upper watermark suspends reads the backlog can never return to the lower watermark, so
+     * reads would stay suspended forever. Rejecting it here fails fast instead of hanging silently.
+     */
+    private static void validateWatermarks(long lowerWatermark, long upperWatermark) {
+        if (lowerWatermark < 0) {
+            throw new IllegalArgumentException("lowerWatermark must be >= 0 but was " + lowerWatermark);
+        }
+        if (upperWatermark <= lowerWatermark) {
+            throw new IllegalArgumentException("upperWatermark (" + upperWatermark
+                    + ") must be greater than lowerWatermark (" + lowerWatermark + ")");
+        }
+    }
+
     private WatermarkTracker(
             BlockingQueue<E> queue,
             long lowerWatermark, long upperWatermark,
             Function<E, S> classifier,
             Consumer<S> onLowerWatermarkCrossed, Consumer<S> onUpperWatermarkCrossed) {
+        validateWatermarks(lowerWatermark, upperWatermark);
         this.queue = queue;
         this.lowerWatermark = lowerWatermark;
         this.upperWatermark = upperWatermark;
@@ -111,6 +130,7 @@ public class WatermarkTracker<E,S> implements QueueTracker<E> {
             BlockingQueue<E> queue,
             long lowerWatermark, long upperWatermark,
             Runnable onLowerWatermarkCrossed, Runnable onUpperWatermarkCrossed) {
+        validateWatermarks(lowerWatermark, upperWatermark);
         this.queue = queue;
         this.lowerWatermark = lowerWatermark;
         this.upperWatermark = upperWatermark;
