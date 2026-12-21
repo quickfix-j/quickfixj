@@ -50,7 +50,7 @@ public class DoubleConverter {
         }
         DecimalFormat[] decimalFormats = THREAD_DECIMAL_FORMATS.get();
         if (decimalFormats == null) {
-            decimalFormats = new DecimalFormat[14];
+            decimalFormats = new DecimalFormat[15];
             THREAD_DECIMAL_FORMATS.set(decimalFormats);
         }
         DecimalFormat f = decimalFormats[padding];
