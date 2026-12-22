@@ -181,6 +181,17 @@ public class FieldConvertersTest {
     }
 
     @Test
+    public void testDoubleConversionWithMaximumPadding() throws Exception {
+        assertEquals("1.50000000000000", DoubleConverter.convert(1.5, 14));
+        try {
+            DoubleConverter.convert(1.5, 15);
+            fail();
+        } catch (RuntimeError e) {
+            // expected
+        }
+    }
+
+    @Test
     public void testCharConversion() throws Exception {
         assertEquals("a", CharConverter.convert('a'));
         assertEquals("1", CharConverter.convert('1'));
