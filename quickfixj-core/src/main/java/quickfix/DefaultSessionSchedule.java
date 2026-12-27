@@ -23,7 +23,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.Calendar;
+import java.util.Optional;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -317,6 +319,57 @@ public class DefaultSessionSchedule implements SessionSchedule {
         boolean result = mostRecentInterval.isContainingTime(now);
         threadLocalRecentTimeInterval.set(mostRecentInterval);
         return result;
+    }
+
+    @Override
+    public Optional<Instant> getNextSessionStart(Instant after) {
+        if (isNonStopSession()) {
+            return Optional.empty();
+        }
+        return Optional.of(theNextIntervalAfter(after).getStart().toInstant());
+    }
+
+    @Override
+    public Optional<Instant> getNextSessionEnd(Instant after) {
+        if (isNonStopSession()) {
+            return Optional.empty();
+        }
+        Calendar time = SystemTime.getUtcCalendar(after.toEpochMilli());
+        TimeInterval interval = theExactIntervalBefore(time);
+        if (!interval.isContainingTime(time)) {
+            interval = theNextIntervalAfter(after);
+        }
+        return Optional.of(interval.getEnd().toInstant());
+    }
+
+    /**
+     * find the first session date/time range that starts after t
+     * @param t specific date/time
+     * @return relevant session date/time range
+     */
+    private TimeInterval theNextIntervalAfter(Instant t) {
+        Calendar time = SystemTime.getUtcCalendar(t.toEpochMilli());
+        TimeInterval interval;
+        do {
+            // sessions start at least 23 hours apart (change to daylight saving time), so half a day cannot skip one
+            time.add(Calendar.HOUR, 12);
+            interval = theExactIntervalBefore(time);
+        } while (!interval.getStart().toInstant().isAfter(t));
+        return interval;
+    }
+
+    /**
+     * find the most recent session date/time range on or before t, independent of the day of t. The result of
+     * theMostRecentIntervalBefore() can depend on that day, if there is a change to daylight saving time or if start
+     * and end have different time zones. So look at the interval from its own start and end.
+     * @param t specific date/time
+     * @return relevant session date/time range
+     */
+    private TimeInterval theExactIntervalBefore(Calendar t) {
+        TimeInterval interval = theMostRecentIntervalBefore(theMostRecentIntervalBefore(t).getStart());
+        TimeInterval intervalAtEnd = theMostRecentIntervalBefore(interval.getEnd());
+        // if sessions follow each other without a gap, the end already belongs to the next one
+        return intervalAtEnd.getStart().equals(interval.getStart()) ? intervalAtEnd : interval;
     }
 
     public String toString() {

@@ -29,10 +29,12 @@ import java.text.DateFormat;
 import java.text.DateFormatSymbols;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.TimeZone;
 
 import org.junit.After;
@@ -845,6 +847,136 @@ public class SessionScheduleTest {
         SessionID sessionID = new SessionID("FIX.4.2", "SENDER", "TARGET");
         SessionSchedule schedule = new DefaultSessionSchedule(settings, sessionID);
         assertTrue(schedule.isSameSession(null, null));
+    }
+
+    @Test
+    public void testNextSessionTimesDaily() throws Exception {
+        SessionSchedule schedule = newSessionSchedule("08:00:00", "17:00:00", null, null, null);
+        // before, at the start, during, at the end and after the session
+        assertNextSession(schedule, "2024-01-10T07:59:59.999Z", "2024-01-10T08:00:00Z", "2024-01-10T17:00:00Z");
+        assertNextSession(schedule, "2024-01-10T08:00:00Z", "2024-01-11T08:00:00Z", "2024-01-10T17:00:00Z");
+        assertNextSession(schedule, "2024-01-10T12:00:00Z", "2024-01-11T08:00:00Z", "2024-01-10T17:00:00Z");
+        assertNextSession(schedule, "2024-01-10T17:00:00Z", "2024-01-11T08:00:00Z", "2024-01-10T17:00:00Z");
+        assertNextSession(schedule, "2024-01-10T17:00:00.001Z", "2024-01-11T08:00:00Z", "2024-01-11T17:00:00Z");
+    }
+
+    @Test
+    public void testNextSessionTimesWithoutGapBetweenSessions() throws Exception {
+        SessionSchedule schedule = newSessionSchedule("00:00:00", "00:00:00", null, null, null);
+        assertNextSession(schedule, "2024-01-10T00:00:00Z", "2024-01-11T00:00:00Z", "2024-01-11T00:00:00Z");
+        assertNextSession(schedule, "2024-01-10T12:00:00Z", "2024-01-11T00:00:00Z", "2024-01-11T00:00:00Z");
+    }
+
+    @Test
+    public void testNextSessionTimesWeekly() throws Exception {
+        SessionSchedule schedule = newSessionSchedule("20:00:00", "17:00:00", "Sunday", "Friday", null);
+        // 2024-01-10 is a Wednesday
+        assertNextSession(schedule, "2024-01-10T12:00:00Z", "2024-01-14T20:00:00Z", "2024-01-12T17:00:00Z");
+        assertNextSession(schedule, "2024-01-13T12:00:00Z", "2024-01-14T20:00:00Z", "2024-01-19T17:00:00Z");
+    }
+
+    @Test
+    public void testNextSessionTimesUsingWeekdays() throws Exception {
+        // overnight sessions: the weekday is the one on which the session starts
+        SessionSchedule schedule = newSessionSchedule("22:00:00", "05:00:00", null, null, "Mon,Fri");
+        // 2024-01-12 is a Friday
+        assertNextSession(schedule, "2024-01-12T21:00:00Z", "2024-01-12T22:00:00Z", "2024-01-13T05:00:00Z");
+        assertNextSession(schedule, "2024-01-13T04:00:00Z", "2024-01-15T22:00:00Z", "2024-01-13T05:00:00Z");
+        assertNextSession(schedule, "2024-01-13T06:00:00Z", "2024-01-15T22:00:00Z", "2024-01-16T05:00:00Z");
+    }
+
+    @Test
+    public void testNextSessionTimesDifferentTimeZones() throws Exception {
+        // 13:15 to 02:15 UTC, which is already the next day in Kolkata during the session
+        SessionSchedule schedule = newSessionSchedule("18:45:00 Asia/Kolkata", "04:15:00 Europe/Zurich", null, null, null);
+        assertNextSession(schedule, "2024-04-13T13:00:00Z", "2024-04-13T13:15:00Z", "2024-04-14T02:15:00Z");
+        assertNextSession(schedule, "2024-04-13T13:15:00Z", "2024-04-14T13:15:00Z", "2024-04-14T02:15:00Z");
+        assertNextSession(schedule, "2024-04-13T21:45:00Z", "2024-04-14T13:15:00Z", "2024-04-14T02:15:00Z");
+        assertNextSession(schedule, "2024-04-14T02:15:00.001Z", "2024-04-14T13:15:00Z", "2024-04-15T02:15:00Z");
+    }
+
+    @Test
+    public void testNextSessionTimesNonStop() throws Exception {
+        SessionSettings settings = new SessionSettings();
+        settings.setString(Session.SETTING_NON_STOP_SESSION, "Y");
+        SessionSchedule schedule = new DefaultSessionSchedule(settings, new SessionID("FIX.4.2", "SENDER", "TARGET"));
+        assertEquals(Optional.empty(), schedule.getNextSessionStart(Instant.EPOCH));
+        assertEquals(Optional.empty(), schedule.getNextSessionEnd(Instant.EPOCH));
+    }
+
+    @Test
+    public void testNextSessionTimesMatchIsSessionTime() throws Exception {
+        // both changes of daylight saving time in 2024, in Europe and in the US
+        for (String from : new String[] { "2024-03-01T00:00:00Z", "2024-10-18T00:00:00Z" }) {
+            doNextSessionMatchesIsSessionTimeTest(from, "08:00:00 Europe/Zurich", "17:00:00 Europe/Zurich", null, null, null);
+            doNextSessionMatchesIsSessionTimeTest(from, "02:30:00 Europe/Zurich", "01:15:00 Europe/Zurich", null, null, null);
+            doNextSessionMatchesIsSessionTimeTest(from, "02:30:00 Europe/Zurich", "17:00:00 Europe/Zurich", null, null, "Wed,Sun");
+            doNextSessionMatchesIsSessionTimeTest(from, "23:55:00 Europe/Madrid", "17:05:00 America/New_York", null, null, "Sun,Mon,Tue,Wed,Thu");
+            doNextSessionMatchesIsSessionTimeTest(from, "20:00:00 America/New_York", "17:00:00 America/New_York", "Sunday", "Friday", null);
+            doNextSessionMatchesIsSessionTimeTest(from, "14:00:00", "13:00:00", "Friday", "Friday", null);
+            // start or end time that is skipped by the change to daylight saving time
+            doNextSessionMatchesIsSessionTimeTest(from, "02:45:00 Europe/Zurich", "12:15:00 Europe/Zurich", null, null, "Mon,Tue,Fri,Sat");
+            doNextSessionMatchesIsSessionTimeTest(from, "17:45:00 Europe/Zurich", "02:30:00 Europe/Zurich", null, null, null);
+        }
+    }
+
+    /**
+     * Goes through five weeks in steps of five minutes. The sessions found with isSessionTime() must be the ones that
+     * are returned.
+     */
+    private void doNextSessionMatchesIsSessionTimeTest(String from, String startTime, String endTime, String startDay,
+            String endDay, String weekdays) throws Exception {
+        SessionSchedule schedule = newSessionSchedule(startTime, endTime, startDay, endDay, weekdays);
+        String message = schedule + " from " + from;
+        long step = 5 * 60_000L;
+        long begin = Instant.parse(from).toEpochMilli();
+        long time = begin + 35 * 24 * 12 * step;
+        long nextStart = -1;
+        long nextEnd = -1;
+        int checked = 0;
+        boolean activeLater = isSessionTime(schedule, time);
+        // backwards, so that the next start and end are already known
+        for (time -= step; time >= begin; time -= step) {
+            boolean active = isSessionTime(schedule, time);
+            if (active && !activeLater) {
+                nextEnd = time;
+            } else if (!active && activeLater) {
+                nextStart = time + step;
+            }
+            activeLater = active;
+            if (nextStart != -1 && nextEnd != -1) {
+                Instant now = Instant.ofEpochMilli(time);
+                assertEquals(message + " at " + now, Instant.ofEpochMilli(nextStart), schedule.getNextSessionStart(now).get());
+                assertEquals(message + " at " + now, Instant.ofEpochMilli(nextEnd), schedule.getNextSessionEnd(now).get());
+                checked++;
+            }
+        }
+        assertTrue(message, checked > 14 * 24 * 12);
+    }
+
+    private boolean isSessionTime(SessionSchedule schedule, long time) {
+        mockSystemTimeSource.setTime(SystemTime.getUtcCalendar(time));
+        return schedule.isSessionTime();
+    }
+
+    private void assertNextSession(SessionSchedule schedule, String after, String expectedStart, String expectedEnd) {
+        assertEquals(Instant.parse(expectedStart), schedule.getNextSessionStart(Instant.parse(after)).get());
+        assertEquals(Instant.parse(expectedEnd), schedule.getNextSessionEnd(Instant.parse(after)).get());
+    }
+
+    private SessionSchedule newSessionSchedule(String startTime, String endTime, String startDay, String endDay,
+            String weekdays) throws Exception {
+        SessionSettings settings = new SessionSettings();
+        settings.setString(Session.SETTING_START_TIME, startTime);
+        settings.setString(Session.SETTING_END_TIME, endTime);
+        if (startDay != null) {
+            settings.setString(Session.SETTING_START_DAY, startDay);
+            settings.setString(Session.SETTING_END_DAY, endDay);
+        }
+        if (weekdays != null) {
+            settings.setString(Session.SETTING_WEEKDAYS, weekdays);
+        }
+        return new DefaultSessionSchedule(settings, new SessionID("FIX.4.2", "SENDER", "TARGET"));
     }
 
     private void doWeeklyIsSameSessionTest(String startDay, String startTimeString, String endDay,

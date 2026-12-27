@@ -19,7 +19,9 @@
 
 package quickfix;
 
+import java.time.Instant;
 import java.util.Calendar;
+import java.util.Optional;
 
 /**
  * Used to decide when to login and out of FIX sessions
@@ -42,5 +44,29 @@ public interface SessionSchedule {
      * @return true if session should be active, false otherwise.
      */
     boolean isSessionTime();
+
+    /**
+     * Returns the start of the next session after the given time. If the given time is in a session, this is the start
+     * of the session that follows it.
+     *
+     * @param after the time to start from
+     * @return the first session start that is later than the given time, or empty if this is a non-stop session or the
+     *         schedule does not provide this information
+     */
+    default Optional<Instant> getNextSessionStart(Instant after) {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the end of the session that contains the given time, or of the next session if the given time is not in a
+     * session. The end is part of the session, so it can be equal to the given time.
+     *
+     * @param after the time to start from
+     * @return the end of the current or next session, or empty if this is a non-stop session or the schedule does not
+     *         provide this information
+     */
+    default Optional<Instant> getNextSessionEnd(Instant after) {
+        return Optional.empty();
+    }
 
 }

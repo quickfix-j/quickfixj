@@ -2868,6 +2868,15 @@ public class Session implements Closeable {
     }
 
     /**
+     * Get the schedule of this session, e.g. to find out when the session will be active next.
+     *
+     * @return the session schedule, can be null if the session was created without one
+     */
+    public SessionSchedule getSessionSchedule() {
+        return sessionSchedule;
+    }
+
+    /**
      * Determine if a session exists with the given ID.
      *
      * @param sessionID
