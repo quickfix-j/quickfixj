@@ -16,14 +16,31 @@ allprojects {
     version = catalog.findVersion("quickfixj").get().requiredVersion
 }
 
-val generateQuickfixSources = tasks.register<Exec>("generateQuickfixSources") {
-    val wrapper = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
-        "mvnw.cmd"
-    } else {
-        "./mvnw"
-    }
+val mavenWrapper = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+    "mvnw.cmd"
+} else {
+    "./mvnw"
+}
+
+val mavenRepository = layout.buildDirectory.dir("maven-repository").get().asFile.absolutePath
+
+val prepareMavenGenerators = tasks.register<Exec>("prepareMavenGenerators") {
     commandLine(
-        wrapper,
+        mavenWrapper,
+        "-pl", "quickfixj-orchestration,quickfixj-base,quickfixj-messages/quickfixj-messages-fixt11",
+        "-am",
+        "install",
+        "-Dmaven.repo.local=$mavenRepository",
+        "-Dmaven.test.skip=true",
+        "-Dmaven.javadoc.skip=true",
+        "-PskipBundlePlugin"
+    )
+}
+
+val generateQuickfixSources = tasks.register<Exec>("generateQuickfixSources") {
+    dependsOn(prepareMavenGenerators)
+    commandLine(
+        mavenWrapper,
         "-pl",
         listOf(
             "quickfixj-orchestration",
@@ -41,6 +58,7 @@ val generateQuickfixSources = tasks.register<Exec>("generateQuickfixSources") {
             "quickfixj-messages/quickfixj-messages-fixlatest"
         ).joinToString(","),
         "process-resources",
+        "-Dmaven.repo.local=$mavenRepository",
         "-Dmaven.javadoc.skip=true",
         "-PskipBundlePlugin"
     )

@@ -48,10 +48,12 @@ QuickFIX/J message sources are excluded from Spotless and coverage; handwritten
 source is not excluded.
 
 Generated protocol sources are produced by the existing Maven generation
-pipeline before Gradle compilation. `./gradlew check` invokes
-the Maven `process-resources` phase for the orchestration and FIX message
-modules, then runs Gradle compilation, analysis, tests, and coverage
-verification. To run the legacy reactor directly:
+pipeline before Gradle compilation. `./gradlew check` first installs the Maven
+base and FIXT 1.1 generator prerequisites into the isolated
+`build/maven-repository`, then invokes `process-resources` for the
+orchestration and FIX message modules. Bootstrap tests are skipped; Gradle
+still runs its own tests and coverage verification. To run the legacy reactor
+directly:
 
 ```sh
 ./mvnw install -Dmaven.javadoc.skip=true -PskipBundlePlugin,minimal-fix-latest
@@ -67,10 +69,11 @@ gates without excluding handwritten code. Local source generation succeeds and
 the `NumbersCacheTest`, `MessageTest`, and `FieldMapTest` regressions pass on
 Temurin 25. The complete `./gradlew check` is not yet green: legacy Java files
 still have Spotless and Error Prone findings, so coverage verification has not
-completed. The focused core FIXT and mutual-TLS tests also remain unverified;
-Maven's `test` phase does not package the generated message classes required
-to compile all core tests. No coverage threshold has been reduced to work
-around these issues.
+completed. The mutual-TLS test passes independently on Temurin 25 with TLS 1.2
+and 1.3. The focused core FIXT test remains unverified locally; Maven's
+`test` phase does not package the generated message classes required to
+compile all core tests. No coverage threshold has been reduced to work around
+these issues.
 
 ## Dependencies and license review
 

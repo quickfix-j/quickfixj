@@ -42,6 +42,7 @@ import quickfix.test.util.SSLUtil;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
@@ -70,6 +71,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -323,38 +325,54 @@ public class SSLContextProviderTest {
             importCertificate(certificateDirectory, serverKeyStore, "server", clientTrustStore);
 
             SSLContext serverContext = createContext(serverKeyStore, serverTrustStore);
-            SSLContext clientContext = createContext(untrustedClientKeyStore, clientTrustStore);
-            SSLServerSocket server = (SSLServerSocket) serverContext.getServerSocketFactory().createServerSocket(0);
-            server.setNeedClientAuth(true);
+            assertClientAuthentication(executor, serverContext,
+                    createContext(trustedClientKeyStore, clientTrustStore), true);
+            assertClientAuthentication(executor, serverContext,
+                    createContext(untrustedClientKeyStore, clientTrustStore), false);
+        } finally {
+            executor.shutdownNow();
+            deleteRecursively(certificateDirectory);
+        }
+    }
 
+    private static void assertClientAuthentication(ExecutorService executor, SSLContext serverContext,
+            SSLContext clientContext, boolean trusted) throws Exception {
+        try (SSLServerSocket server =
+                (SSLServerSocket) serverContext.getServerSocketFactory().createServerSocket(0)) {
+            server.setNeedClientAuth(true);
+            server.setSoTimeout(10000);
             Future<Throwable> serverHandshake = executor.submit(() -> {
                 try (SSLSocket socket = (SSLSocket) server.accept()) {
+                    socket.setSoTimeout(10000);
                     socket.startHandshake();
+                    socket.getOutputStream().write(1);
                     return null;
-                } catch (Exception e) {
+                } catch (IOException e) {
                     return e;
                 }
             });
 
             try (SSLSocket client = (SSLSocket) clientContext.getSocketFactory()
                     .createSocket("localhost", server.getLocalPort())) {
-                boolean rejected = false;
+                client.setSoTimeout(10000);
                 try {
                     client.startHandshake();
+                    int response = client.getInputStream().read();
+                    assertEquals(trusted ? 1 : -1, response);
                 } catch (SSLException e) {
-                    rejected = true;
+                    if (trusted) {
+                        throw e;
+                    }
                 }
-                assertTrue("Expected the server to reject the untrusted client certificate", rejected);
-            } finally {
-                server.close();
             }
 
             Throwable serverFailure = serverHandshake.get(10, TimeUnit.SECONDS);
-            assertTrue("Expected server-side certificate rejection, got: " + serverFailure,
-                    serverFailure instanceof SSLException);
-        } finally {
-            executor.shutdownNow();
-            deleteRecursively(certificateDirectory);
+            if (trusted) {
+                assertNull("Trusted client handshake failed: " + serverFailure, serverFailure);
+            } else {
+                assertTrue("Expected server-side TLS handshake rejection, got: " + serverFailure,
+                        serverFailure instanceof SSLHandshakeException);
+            }
         }
     }
 
