@@ -50,7 +50,9 @@ public class IncorrectTagValue extends Exception implements HasFieldAndReason {
         this.sessionRejectReason = SessionRejectReason.VALUE_IS_INCORRECT;
     }
 
+    // Preserve QuickFIX's legacy exception representation.
     @Override
+    @SuppressWarnings("OverrideThrowableToString")
     public String toString() {
         String str = super.toString();
         if (field != 0)

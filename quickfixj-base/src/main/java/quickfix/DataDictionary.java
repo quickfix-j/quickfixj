@@ -71,20 +71,19 @@ public class DataDictionary {
     private static final String NO = "N";
 
     private static final String JDK_DOCUMENT_BUILDER_FACTORY_NAME = "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl";
-    private static final Supplier<DocumentBuilderFactory> DEFAULT_DOCUMENT_BUILDER_FACTORY_SUPPLIER = createDocumentBuilderFactorySupplier();
+    private static final Supplier<DocumentBuilderFactory> DEFAULT_DOCUMENT_BUILDER_FACTORY_SUPPLIER =
+            DataDictionary::createDocumentBuilderFactory;
 
-    private static Supplier<DocumentBuilderFactory> createDocumentBuilderFactorySupplier() {
-        return () -> {
-            DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
+    private static DocumentBuilderFactory createDocumentBuilderFactory() {
+        DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
 
-            if (JDK_DOCUMENT_BUILDER_FACTORY_NAME.equals(documentBuilderFactory.getClass().getName())) {
-                // disallow access to external DTD and schema when using JDK Xerces implementation
-                documentBuilderFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-                documentBuilderFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-            }
+        if (JDK_DOCUMENT_BUILDER_FACTORY_NAME.equals(documentBuilderFactory.getClass().getName())) {
+            // disallow access to external DTD and schema when using JDK Xerces implementation
+            documentBuilderFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            documentBuilderFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        }
 
-            return documentBuilderFactory;
-        };
+        return documentBuilderFactory;
     }
 
     private boolean hasVersion = false;
@@ -116,7 +115,7 @@ public class DataDictionary {
      * Initialize a data dictionary from a URL or a file path.
      *
      * @param location a URL or file system path
-     * @throws ConfigError
+     * @throws ConfigError if the dictionary cannot be loaded
      */
     public DataDictionary(String location) throws ConfigError {
         this(location, DEFAULT_DOCUMENT_BUILDER_FACTORY_SUPPLIER);
@@ -127,7 +126,7 @@ public class DataDictionary {
      *
      * @param location a URL or file system path
      * @param documentBuilderFactorySupplier custom document builder factory supplier
-     * @throws ConfigError
+     * @throws ConfigError if the dictionary cannot be loaded
      */
     public DataDictionary(String location, Supplier<DocumentBuilderFactory> documentBuilderFactorySupplier) throws
                                                                                                             ConfigError {
@@ -138,7 +137,7 @@ public class DataDictionary {
      * Initialize a data dictionary from an input stream.
      *
      * @param in the input stream
-     * @throws ConfigError
+     * @throws ConfigError if the dictionary cannot be loaded
      */
     public DataDictionary(InputStream in) throws ConfigError {
         this(in, DEFAULT_DOCUMENT_BUILDER_FACTORY_SUPPLIER);
@@ -149,7 +148,7 @@ public class DataDictionary {
      *
      * @param in the input stream
      * @param documentBuilderFactorySupplier custom document builder factory supplier
-     * @throws ConfigError
+     * @throws ConfigError if the dictionary cannot be loaded
      */
     public DataDictionary(InputStream in, Supplier<DocumentBuilderFactory> documentBuilderFactorySupplier) throws ConfigError {
         load(in, documentBuilderFactorySupplier.get());
@@ -183,8 +182,8 @@ public class DataDictionary {
     }
 
     /**
-     * Get the FIX major/minor/SP/EP version associated with this dictionary.
-     * E.g. FIX.5.0.SP2_EP260
+     * Returns the FIX major/minor/SP/EP version associated with this dictionary,
+     * such as FIX.5.0.SP2_EP260.
      * @return the full FIX version
      */
     public String getFullVersion() {
@@ -192,29 +191,35 @@ public class DataDictionary {
     }
 
     /**
-     * @return the ExtensionPack (EP), 0 if it is undefined.
+     * Returns the extension pack (EP), or 0 if it is undefined.
+     *
+     * @return the extension pack (EP), or 0 if it is undefined
      */
     public int getExtensionPack() {
         return extensionPack;
     }
 
     /**
-     * @return the ServicePack (SP), 0 if it is undefined.
+     * Returns the service pack (SP), or 0 if it is undefined.
+     *
+     * @return the service pack (SP), or 0 if it is undefined
      */
     public int getServicePack() {
         return servicePack;
     }
 
     /**
-     * @return the minor FIX version, 0 if it is undefined.
+     * Returns the minor FIX version, or 0 if it is undefined.
+     *
+     * @return the minor FIX version, or 0 if it is undefined
      */
     public int getMinorVersion() {
         return minorVersion;
     }
     
     /**
-     * NOTE: this is of type String to cover the "Latest" case.
-     * 
+     * Returns the major FIX version, represented as a string to cover the "Latest" case.
+     *
      * @return the major FIX version
      */
     public String getMajorVersion() {
@@ -449,6 +454,7 @@ public class DataDictionary {
      * @param value a possible field value
      * @return true if field value is valid, false otherwise
      */
+    @SuppressWarnings("StringSplitter")
     public boolean isFieldValue(int field, String value) {
         final Set<String> validValues = fieldValues.get(field);
 
@@ -550,7 +556,7 @@ public class DataDictionary {
         calculateOrderedFields();
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "ClassNewInstance"})
     private static <K, V> void copyMap(Map<K, V> lhs, Map<K, V> rhs) {
         lhs.clear();
         for (Map.Entry<K, V> entry : rhs.entrySet()) {
@@ -596,7 +602,7 @@ public class DataDictionary {
      * Validate a message, including the header and trailer fields.
      *
      * @param message the message
-     * @param settings 
+     * @param settings validation options
      * @throws IncorrectTagValue if a field value is not valid
      * @throws FieldNotFound if a field cannot be found
      * @throws IncorrectDataFormat if a field value has a wrong data type
@@ -611,7 +617,7 @@ public class DataDictionary {
      *
      * @param message the message
      * @param bodyOnly whether to validate just the message body, or to validate the header and trailer sections as well.
-     * @param settings 
+     * @param settings validation options
      * @throws IncorrectTagValue if a field value is not valid
      * @throws FieldNotFound if a field cannot be found
      * @throws IncorrectDataFormat if a field value has a wrong data type
@@ -745,6 +751,8 @@ public class DataDictionary {
                 case MONTHYEAR:
                 case DAYOFMONTH:
                 case COUNTRY:
+                case CURRENCY:
+                case UNKNOWN:
                     // String
                     break;
                 case MULTIPLECHARVALUE:
@@ -768,6 +776,7 @@ public class DataDictionary {
                     BooleanConverter.convert(field.getValue());
                     break;
                 case UTCDATE:
+                case UTCDATEONLY:
                     UtcDateOnlyConverter.convert(field.getValue());
                     break;
                 case UTCTIMEONLY:
@@ -877,6 +886,7 @@ public class DataDictionary {
         return elementNodesCount;
     }
 
+    @SuppressWarnings("Finally")
     private void read(String location, DocumentBuilderFactory factory) throws ConfigError {
         final InputStream inputStream = FileUtil.open(getClass(), location, URL, FILESYSTEM,
                 CONTEXT_RESOURCE, CLASSLOADER_RESOURCE);
@@ -1100,7 +1110,8 @@ public class DataDictionary {
         String name;
         final NodeList fieldNodes = node.getChildNodes();
 
-        if (countElementNodes(fieldNodes) == 0 && (msgtype == HEADER_ID || msgtype == TRAILER_ID)) {
+        if (countElementNodes(fieldNodes) == 0
+                && (HEADER_ID.equals(msgtype) || TRAILER_ID.equals(msgtype))) {
             throw new ConfigError("No fields found in " + msgtype);
         }
 
@@ -1113,7 +1124,7 @@ public class DataDictionary {
                     throw new ConfigError("<field> does not have a name attribute");
                 }
 
-                final int num = lookupXMLFieldNumber(document, name);
+                final int num = lookupXMLFieldNumber(name);
                 addMsgField(msgtype, num);
 
                 final String required = getAttribute(fieldNode, "required", NO);
@@ -1161,15 +1172,15 @@ public class DataDictionary {
         }
     }
 
-    private int lookupXMLFieldNumber(Document document, Node node) throws ConfigError {
+    private int lookupXMLFieldNumber(Node node) throws ConfigError {
         final Element element = (Element) node;
         if (!element.hasAttribute("name")) {
             throw new ConfigError("No name given to field");
         }
-        return lookupXMLFieldNumber(document, element.getAttribute("name"));
+        return lookupXMLFieldNumber(element.getAttribute("name"));
     }
 
-    private int lookupXMLFieldNumber(Document document, String name) throws ConfigError {
+    private int lookupXMLFieldNumber(String name) throws ConfigError {
         final Integer fieldNumber = names.get(name);
         if (fieldNumber == null) {
             throw new ConfigError("Field " + name + " not defined in fields section");
@@ -1202,7 +1213,7 @@ public class DataDictionary {
                     throw new ConfigError("No name given to field");
                 }
 
-                final int field = lookupXMLFieldNumber(document, name);
+                final int field = lookupXMLFieldNumber(name);
                 if (firstField == 0) {
                     firstField = field;
                 }
@@ -1236,7 +1247,7 @@ public class DataDictionary {
         if (name == null) {
             throw new ConfigError("No name given to group");
         }
-        final int group = lookupXMLFieldNumber(document, name);
+        final int group = lookupXMLFieldNumber(name);
         int delim = 0;
         int field = 0;
         final DataDictionary groupDD = new DataDictionary();
@@ -1245,7 +1256,7 @@ public class DataDictionary {
         for (int i = 0; i < fieldNodeList.getLength(); i++) {
             final Node fieldNode = fieldNodeList.item(i);
             if (fieldNode.getNodeName().equals("field")) {
-                field = lookupXMLFieldNumber(document, fieldNode);
+                field = lookupXMLFieldNumber(fieldNode);
                 groupDD.addField(field);
                 final String required = getAttribute(fieldNode, "required");
                 if (required != null && required.equalsIgnoreCase("Y") && groupRequired) {
@@ -1256,7 +1267,7 @@ public class DataDictionary {
                 final boolean isRequired = required != null && required.equalsIgnoreCase("Y");
                 field = addXMLComponentFields(document, fieldNode, msgtype, groupDD, isRequired);
             } else if (fieldNode.getNodeName().equals("group")) {
-                field = lookupXMLFieldNumber(document, fieldNode);
+                field = lookupXMLFieldNumber(fieldNode);
                 groupDD.addField(field);
                 final String required = getAttribute(fieldNode, "required");
                 if (required != null && required.equalsIgnoreCase("Y") && groupRequired) {
@@ -1290,17 +1301,17 @@ public class DataDictionary {
 
     private static class StringIntegerMap<V> extends HashMap<String, Map<Integer, V>> {
 
-        public boolean contains(String group, int field) {
+        private boolean contains(String group, int field) {
             Map<Integer, V> map = get(group);
             return map != null && map.containsKey(field);
         }
 
-        public V get(String group, int field) {
+        private V get(String group, int field) {
             Map<Integer, V> map = get(group);
             return map == null ? null : map.get(field);
         }
 
-        public void put(String group, int field, V value) {
+        private void put(String group, int field, V value) {
             computeIfAbsent(group, __ -> new HashMap<>())
                     .put(field, value);
         }
@@ -1309,17 +1320,12 @@ public class DataDictionary {
 
     private static class IntegerStringMap<V> extends HashMap<Integer, Map<String, V>> {
 
-        public boolean contains(int field, String group) {
-            Map<String, V> map = get(field);
-            return map != null && map.containsKey(group);
-        }
-
-        public V get(int field, String group) {
+        private V get(int field, String group) {
             Map<String, V> map = get(field);
             return map == null ? null : map.get(group);
         }
 
-        public String getValue(int field, String name) {
+        private String getValue(int field, String name) {
             Map<String, V> map = get(field);
             if (map != null) {
                 for (Entry<String, V> entry : map.entrySet()) {
@@ -1331,7 +1337,7 @@ public class DataDictionary {
             return null;
         }
 
-        public void put(int field, String group, V value) {
+        private void put(int field, String group, V value) {
             computeIfAbsent(field, __ -> new HashMap<>())
                     .put(group, value);
         }
@@ -1367,9 +1373,9 @@ public class DataDictionary {
         @Override
         public boolean equals(Object other) {
             return this == other
-                    || other instanceof GroupInfo
-                       && delimiterField == ((GroupInfo) other).delimiterField
-                       && dataDictionary.equals(((GroupInfo) other).dataDictionary);
+                    || (other instanceof GroupInfo
+                        && delimiterField == ((GroupInfo) other).delimiterField
+                        && dataDictionary.equals(((GroupInfo) other).dataDictionary));
         }
 
         @Override

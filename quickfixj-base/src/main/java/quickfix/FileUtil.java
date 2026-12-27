@@ -96,8 +96,8 @@ public class FileUtil {
      * uses. The series of locations tried is the filesystem, thread context
      * class loader, class resource, classloader (system classpath resource), and URL.
      *
-     * @param clazz
-     * @param name
+     * @param clazz the class used for resource searches
+     * @param name the name of the file/resource
      * @return input stream if found, or null otherwise.
      */
     public static InputStream open(Class<?> clazz, String name) {

@@ -57,6 +57,9 @@ $ mvnw clean package -Dmaven.javadoc.skip=true -PskipBundlePlugin,minimal-fix-la
 ```
 NB: If you want to use the resulting JARs in an OSGi environment you'll have to omit the `-PskipBundlePlugin` option.
 
+For the OMS compatibility fork, including the pinned Gradle build and its
+Java 25 quality gates, see [OMS compatibility](docs/oms-compatibility.md).
+
 ## importing the project into the IDE
 
 When the project is first created, it will not have the generated message classes and compile errors will occur! Best is to compile once on the command line before importing the project into the IDE.

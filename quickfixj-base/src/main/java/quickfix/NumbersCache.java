@@ -60,7 +60,10 @@ public final class NumbersCache {
     public static String get(double d) {
         long l = (long) d;
         if (d == (double) l) {
-            return get(l);
+            if (l < LITTLE_NUMBERS_LENGTH && l >= 0) {
+                return LITTLE_NUMBERS.get((int) l);
+            }
+            return String.valueOf(l);
         }
         return null;
     }

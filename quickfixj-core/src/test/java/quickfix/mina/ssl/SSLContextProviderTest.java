@@ -41,13 +41,31 @@ import quickfix.test.util.SSLUtil;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -288,6 +306,137 @@ public class SSLContextProviderTest {
         } finally {
             initiator.stop(true);
         }
+    }
+
+    @Test
+    public void shouldRejectUntrustedClientCertificateGeneratedForTest() throws Exception {
+        Path certificateDirectory = Files.createTempDirectory("quickfixj-mtls-");
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Path serverKeyStore = createKeyStore(certificateDirectory, "server", "localhost");
+            Path trustedClientKeyStore = createKeyStore(certificateDirectory, "trusted-client", "trusted-client");
+            Path untrustedClientKeyStore = createKeyStore(certificateDirectory, "untrusted-client", "untrusted-client");
+
+            Path serverTrustStore = certificateDirectory.resolve("server-trust.p12");
+            importCertificate(certificateDirectory, trustedClientKeyStore, "trusted-client", serverTrustStore);
+            Path clientTrustStore = certificateDirectory.resolve("client-trust.p12");
+            importCertificate(certificateDirectory, serverKeyStore, "server", clientTrustStore);
+
+            SSLContext serverContext = createContext(serverKeyStore, serverTrustStore);
+            SSLContext clientContext = createContext(untrustedClientKeyStore, clientTrustStore);
+            SSLServerSocket server = (SSLServerSocket) serverContext.getServerSocketFactory().createServerSocket(0);
+            server.setNeedClientAuth(true);
+
+            Future<Throwable> serverHandshake = executor.submit(() -> {
+                try (SSLSocket socket = (SSLSocket) server.accept()) {
+                    socket.startHandshake();
+                    return null;
+                } catch (Exception e) {
+                    return e;
+                }
+            });
+
+            try (SSLSocket client = (SSLSocket) clientContext.getSocketFactory()
+                    .createSocket("localhost", server.getLocalPort())) {
+                boolean rejected = false;
+                try {
+                    client.startHandshake();
+                } catch (SSLException e) {
+                    rejected = true;
+                }
+                assertTrue("Expected the server to reject the untrusted client certificate", rejected);
+            } finally {
+                server.close();
+            }
+
+            Throwable serverFailure = serverHandshake.get(10, TimeUnit.SECONDS);
+            assertTrue("Expected server-side certificate rejection, got: " + serverFailure,
+                    serverFailure instanceof SSLException);
+        } finally {
+            executor.shutdownNow();
+            deleteRecursively(certificateDirectory);
+        }
+    }
+
+    private static Path createKeyStore(Path directory, String alias, String commonName) throws Exception {
+        Path keyStore = directory.resolve(alias + ".p12");
+        runKeytool(directory, "-genkeypair", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                "-validity", "2", "-storetype", "PKCS12", "-keystore", keyStore.toString(),
+                "-storepass", "changeit", "-keypass", "changeit", "-dname", "CN=" + commonName, "-noprompt");
+        return keyStore;
+    }
+
+    private static void importCertificate(Path directory, Path identity, String alias, Path trustStore)
+            throws Exception {
+        Path certificate = directory.resolve(alias + ".pem");
+        runKeytool(directory, "-exportcert", "-rfc", "-alias", alias, "-keystore", identity.toString(),
+                "-storepass", "changeit", "-file", certificate.toString());
+        runKeytool(directory, "-importcert", "-noprompt", "-alias", alias, "-file", certificate.toString(),
+                "-storetype", "PKCS12", "-keystore", trustStore.toString(), "-storepass", "changeit");
+    }
+
+    private static SSLContext createContext(Path identity, Path trustStore) throws Exception {
+        KeyStore keys = loadKeyStore(identity, "PKCS12");
+        KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keyManagers.init(keys, "changeit".toCharArray());
+
+        KeyStore trust = loadKeyStore(trustStore, "PKCS12");
+        TrustManagerFactory trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        trustManagers.init(trust);
+
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(keyManagers.getKeyManagers(), trustManagers.getTrustManagers(), null);
+        return context;
+    }
+
+    private static KeyStore loadKeyStore(Path path, String type) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance(type);
+        try (InputStream input = Files.newInputStream(path)) {
+            keyStore.load(input, "changeit".toCharArray());
+        }
+        return keyStore;
+    }
+
+    private static void runKeytool(Path directory, String... arguments) throws Exception {
+        String executable = System.getProperty("os.name").toLowerCase().contains("win") ? "keytool.exe" : "keytool";
+        Path keytool = Paths.get(System.getProperty("java.home"), "bin", executable);
+        List<String> command = new ArrayList<>();
+        command.add(keytool.toString());
+        command.addAll(Arrays.asList(arguments));
+
+        Path output = Files.createTempFile(directory, "keytool-", ".log");
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        if (!process.waitFor(30, TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            throw new IOException("keytool timed out");
+        }
+        if (process.exitValue() != 0) {
+            String details = new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
+            throw new IOException("keytool failed: " + details);
+        }
+        Files.deleteIfExists(output);
+    }
+
+    private static void deleteRecursively(Path directory) throws IOException {
+        if (!Files.exists(directory)) {
+            return;
+        }
+        Files.walkFileTree(directory, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException exception) throws IOException {
+                if (exception != null) {
+                    throw exception;
+                }
+                Files.delete(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     private static SocketAcceptor acceptor(SessionSettings settings, SSLContextProvider provider) throws ConfigError {

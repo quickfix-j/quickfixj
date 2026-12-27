@@ -1,0 +1,57 @@
+[versions]
+java = "25"
+quickfixj = "3.0.3-oms.1"
+spotless = "8.12.0"
+google-java-format = "2.0.0"
+errorprone-plugin = "5.2.0"
+errorprone = "2.54.0"
+jacoco = "0.8.16"
+archunit = "1.5.1"
+junit = "5.14.4"
+assertj = "3.27.7"
+slf4j = "2.0.20"
+mina = "2.2.9"
+mockito = "4.11.0"
+hamcrest = "3.0"
+hsqldb = "1.8.0.10"
+netty = "4.2.22.Final"
+commons-io = "2.22.0"
+tyrex = "1.0.1"
+burningwave = "0.28.4"
+hikari = "4.0.3"
+sleepycat = "18.3.12"
+dom4j = "2.1.4"
+jaxen = "2.1.0"
+quickfixj-orchestra-tools = "1.0.3"
+quickfixj-codegenerator = "3.0.5"
+jmh = "1.37"
+jcstress = "0.16"
+
+[libraries]
+assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+burningwave = { module = "org.burningwave:tools", version.ref = "burningwave" }
+commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
+dom4j = { module = "org.dom4j:dom4j", version.ref = "dom4j" }
+hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
+hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+hsqldb = { module = "hsqldb:hsqldb", version.ref = "hsqldb" }
+jaxen = { module = "jaxen:jaxen", version.ref = "jaxen" }
+jcstress = { module = "org.openjdk.jcstress:jcstress-core", version.ref = "jcstress" }
+jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
+jmh-generator-annprocess = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-vintage = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
+mina = { module = "org.apache.mina:mina-core", version.ref = "mina" }
+mockito = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+netty-example = { module = "io.netty:netty-example", version.ref = "netty" }
+quickfixj-orchestra-code-generator-plugin = { module = "org.quickfixj.orchestra:quickfixj-from-fix-orchestra-code-generator-maven-plugin", version.ref = "quickfixj-orchestra-tools" }
+quickfixj-codegenerator = { module = "org.quickfixj:quickfixj-codegenerator", version.ref = "quickfixj-codegenerator" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+slf4j-jdk14 = { module = "org.slf4j:slf4j-jdk14", version.ref = "slf4j" }
+sleepycat = { module = "com.sleepycat:je", version.ref = "sleepycat" }
+tyrex = { module = "tyrex:tyrex", version.ref = "tyrex" }
+
+[plugins]
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
