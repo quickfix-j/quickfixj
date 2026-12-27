@@ -20,6 +20,7 @@
 package quickfix;
 
 /**
+ * Precision supported for UTC timestamps.
  *
  * @author chrjohn
  */

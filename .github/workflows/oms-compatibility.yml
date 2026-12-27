@@ -1,0 +1,25 @@
+name: OMS Compatibility Gradle CI
+
+on:
+  push:
+    branches: [oms-compatibility]
+  pull_request:
+    branches: [oms-compatibility]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - name: Run Gradle quality gates
+        run: ./gradlew check --no-daemon

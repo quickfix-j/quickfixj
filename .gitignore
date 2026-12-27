@@ -1,5 +1,8 @@
 # ignore maven build directories
 target/
+# ignore Gradle build state and outputs
+.gradle/
+**/build/
 # ignore maven wrapper jar that gets built locally
 .mvn/wrapper/maven-wrapper.jar
 # ignore Eclipse configuration files
