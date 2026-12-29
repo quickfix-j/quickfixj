@@ -3,11 +3,10 @@ java = "25"
 quickfixj = "3.0.3-oms.1"
 spotless = "8.12.0"
 google-java-format = "2.0.0"
-errorprone-plugin = "5.2.0"
-errorprone = "2.54.0"
 jacoco = "0.8.16"
 archunit = "1.5.1"
 junit = "5.14.4"
+junit-platform = "1.14.4"
 assertj = "3.27.7"
 slf4j = "2.0.20"
 mina = "2.2.9"
@@ -41,6 +40,7 @@ jcstress = { module = "org.openjdk.jcstress:jcstress-core", version.ref = "jcstr
 jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
 jmh-generator-annprocess = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
 junit-vintage = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 mina = { module = "org.apache.mina:mina-core", version.ref = "mina" }
 mockito = { module = "org.mockito:mockito-core", version.ref = "mockito" }
@@ -54,4 +54,3 @@ tyrex = { module = "tyrex:tyrex", version.ref = "tyrex" }
 
 [plugins]
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
-errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }

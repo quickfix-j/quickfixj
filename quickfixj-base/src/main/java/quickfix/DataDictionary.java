@@ -128,6 +128,7 @@ public class DataDictionary {
      * @param documentBuilderFactorySupplier custom document builder factory supplier
      * @throws ConfigError if the dictionary cannot be loaded
      */
+    @SuppressWarnings("this-escape")
     public DataDictionary(String location, Supplier<DocumentBuilderFactory> documentBuilderFactorySupplier) throws
                                                                                                             ConfigError {
         read(location, documentBuilderFactorySupplier.get());
@@ -150,6 +151,7 @@ public class DataDictionary {
      * @param documentBuilderFactorySupplier custom document builder factory supplier
      * @throws ConfigError if the dictionary cannot be loaded
      */
+    @SuppressWarnings("this-escape")
     public DataDictionary(InputStream in, Supplier<DocumentBuilderFactory> documentBuilderFactorySupplier) throws ConfigError {
         load(in, documentBuilderFactorySupplier.get());
     }

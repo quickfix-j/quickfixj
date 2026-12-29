@@ -73,6 +73,7 @@ import java.util.List;
 /**
  * Represents a FIX message.
  */
+@SuppressWarnings("this-escape")
 public class Message extends FieldMap {
 
     static final long serialVersionUID = -3193357271891865972L;

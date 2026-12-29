@@ -2,9 +2,9 @@ name: OMS Compatibility Gradle CI
 
 on:
   push:
-    branches: [oms-compatibility]
+    branches: [master, oms-compatibility]
   pull_request:
-    branches: [oms-compatibility]
+    branches: [master, oms-compatibility]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}

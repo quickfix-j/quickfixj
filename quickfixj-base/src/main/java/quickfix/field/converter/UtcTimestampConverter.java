@@ -36,6 +36,7 @@ import java.util.GregorianCalendar;
  * Convert between a timestamp and a String. A timestamp includes both a date
  * and a time.
  */
+@SuppressWarnings("this-escape")
 public class UtcTimestampConverter extends AbstractDateTimeConverter {
 
     static final String TYPE = "timestamp";

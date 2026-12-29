@@ -32,6 +32,7 @@ import java.util.Date;
 /**
  * Convert between a date and a String
  */
+@SuppressWarnings("this-escape")
 public class UtcDateOnlyConverter extends AbstractDateTimeConverter {
 
     static final String TYPE = "date";

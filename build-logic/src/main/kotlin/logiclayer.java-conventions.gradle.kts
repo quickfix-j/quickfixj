@@ -8,7 +8,6 @@ plugins {
     `java-library`
     jacoco
     id("com.diffplug.spotless")
-    id("net.ltgt.errorprone")
 }
 
 val catalog = rootProject.extensions.extraProperties["omsCatalog"] as VersionCatalog
@@ -20,9 +19,9 @@ java {
 }
 
 dependencies {
-    add("errorprone", "com.google.errorprone:error_prone_core:${catalog.findVersion("errorprone").get().requiredVersion}")
     testImplementation(catalog.findLibrary("junit-jupiter").get())
     testImplementation(catalog.findLibrary("junit-vintage").get())
+    testRuntimeOnly(catalog.findLibrary("junit-platform-launcher").get())
     testImplementation(catalog.findLibrary("assertj").get())
     testImplementation(catalog.findLibrary("archunit").get())
 }

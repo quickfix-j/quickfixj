@@ -47,6 +47,7 @@ import quickfix.field.TargetSubID;
 public class MessageTest {
 	
     @Rule
+    @SuppressWarnings("deprecation")
     public ExpectedException expectedException = ExpectedException.none();
 
 

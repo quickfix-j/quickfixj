@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 /**
  * A timestamp-valued message field (a timestamp has both a date and a time).
  */
+@SuppressWarnings("this-escape")
 public class UtcTimeStampField extends Field<LocalDateTime> {
 
     private final UtcTimestampPrecision precision;

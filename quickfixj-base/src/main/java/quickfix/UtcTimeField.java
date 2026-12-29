@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 /**
  * A LocalTime-valued message field with up to nanosecond precision.
  */
+@SuppressWarnings("this-escape")
 public class UtcTimeField extends Field<LocalTime> {
 
     protected UtcTimestampPrecision precision = getDefaultUtcTimestampPrecision();

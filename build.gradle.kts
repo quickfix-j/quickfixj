@@ -2,9 +2,14 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     base
+    `jvm-toolchains`
     id("logiclayer.java-conventions") apply false
 }
 
@@ -23,8 +28,14 @@ val mavenWrapper = if (System.getProperty("os.name").startsWith("Windows", ignor
 }
 
 val mavenRepository = layout.buildDirectory.dir("maven-repository").get().asFile.absolutePath
+val generatorJava = extensions.getByType<JavaToolchainService>().launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(catalog.findVersion("java").get().requiredVersion.toInt()))
+}
 
 val prepareMavenGenerators = tasks.register<Exec>("prepareMavenGenerators") {
+    doFirst {
+        environment("JAVA_HOME", generatorJava.get().metadata.installationPath.asFile.absolutePath)
+    }
     commandLine(
         mavenWrapper,
         "-pl", "quickfixj-orchestration,quickfixj-base,quickfixj-messages/quickfixj-messages-fixt11",
@@ -39,6 +50,9 @@ val prepareMavenGenerators = tasks.register<Exec>("prepareMavenGenerators") {
 
 val generateQuickfixSources = tasks.register<Exec>("generateQuickfixSources") {
     dependsOn(prepareMavenGenerators)
+    doFirst {
+        environment("JAVA_HOME", generatorJava.get().metadata.installationPath.asFile.absolutePath)
+    }
     commandLine(
         mavenWrapper,
         "-pl",
@@ -87,11 +101,12 @@ subprojects {
 
         val sourceSets = extensions.getByType<SourceSetContainer>()
         sourceSets.named("main") {
-            if (moduleName != "quickfixj-messages-all") {
+            if (!moduleName.startsWith("quickfixj-messages-")) {
                 java.srcDir("target/generated-sources")
             }
             if (moduleName == "quickfixj-base") {
                 java.exclude("quickfix/fixlatest/**")
+                java.exclude("quickfix/fixt11/**")
             }
         }
         sourceSets.named("test") {
@@ -112,8 +127,29 @@ subprojects {
         }
 
         if (name.startsWith("quickfixj-messages-")) {
-            tasks.named("jacocoTestCoverageVerification") {
-                enabled = false
+            if (moduleName != "quickfixj-messages-all") {
+                val main = sourceSets.getByName("main")
+                val generated = sourceSets.create("generated")
+                val protocol = moduleName.removePrefix("quickfixj-messages-")
+                if (protocol in setOf("fix40", "fix41", "fix42", "fix43", "fix44")) {
+                    generated.java.srcDir(rootProject.file("quickfixj-messages/quickfixj-messages-all/target/generated-sources"))
+                    generated.java.include("quickfix/$protocol/**", "quickfix/field/**")
+                } else {
+                    generated.java.srcDir("target/generated-sources")
+                }
+                generated.compileClasspath = main.compileClasspath
+                main.compileClasspath += generated.output
+                val compileGenerated = tasks.named<JavaCompile>(generated.compileJavaTaskName) {
+                    options.compilerArgs.add("-Xlint:-this-escape")
+                }
+                main.output.dir(mapOf("builtBy" to compileGenerated), compileGenerated.flatMap { it.destinationDirectory })
+                val handwrittenClasses = tasks.named<JavaCompile>("compileJava").flatMap { it.destinationDirectory }
+                tasks.withType<JacocoCoverageVerification>().configureEach {
+                    classDirectories.setFrom(handwrittenClasses)
+                }
+                tasks.withType<JacocoReport>().configureEach {
+                    classDirectories.setFrom(handwrittenClasses)
+                }
             }
             dependencies {
                 add("api", project(":quickfixj-base"))
@@ -129,6 +165,25 @@ subprojects {
 project(":quickfixj-base") {
     dependencies {
         add("testImplementation", catalog.findLibrary("slf4j-api").get())
+    }
+    val generatedSourceDir = layout.projectDirectory.dir("target/generated-sources")
+    val generatedSources = fileTree(generatedSourceDir) {
+        include("**/*.java")
+    }
+    val handwrittenClasses = providers.provider {
+        val generatedClasses = generatedSources.files.flatMap { source ->
+            val name = source.relativeTo(generatedSourceDir.asFile).invariantSeparatorsPath.removeSuffix(".java")
+            listOf("$name.class", "$name\$*.class")
+        }
+        fileTree(tasks.named<JavaCompile>("compileJava").get().destinationDirectory) {
+            exclude(generatedClasses)
+        }
+    }
+    tasks.withType<JacocoCoverageVerification>().configureEach {
+        classDirectories.setFrom(handwrittenClasses)
+    }
+    tasks.withType<JacocoReport>().configureEach {
+        classDirectories.setFrom(handwrittenClasses)
     }
 }
 

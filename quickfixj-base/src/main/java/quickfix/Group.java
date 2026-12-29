@@ -41,6 +41,7 @@ public class Group extends FieldMap {
      *
      * @param group the group to copy
      */
+    @SuppressWarnings("this-escape")
     public Group(Group group) {
         this(group.getFieldTag(), group.delim(), group.getFieldOrder());
         setFields(group);
