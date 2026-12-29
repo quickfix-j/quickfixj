@@ -197,18 +197,22 @@ public class DefaultSessionSchedule implements SessionSchedule {
         intervalStart.setTimeInMillis(t.getTimeInMillis());
         setTimeOfDay(intervalStart, startTime);
 
+        // add() keeps a time of day that was shifted by a change to daylight saving time, so set it again each time
         if (isWeekdaySession) {
             while (intervalStart.getTimeInMillis() > t.getTimeInMillis() ||
                     !validDayOfWeek(intervalStart)) {
                 intervalStart.add(Calendar.DAY_OF_WEEK, -1);
+                setTimeOfDay(intervalStart, startTime);
             }
         } else if (isSet(startTime.getDay())) {
             intervalStart.set(Calendar.DAY_OF_WEEK, startTime.getDay());
             if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
                 intervalStart.add(Calendar.WEEK_OF_YEAR, -1);
+                setTimeOfDay(intervalStart, startTime);
             }
         } else if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
             intervalStart.add(Calendar.DAY_OF_YEAR, -1);
+            setTimeOfDay(intervalStart, startTime);
         }
 
         // The end is the first one after the start. It must not depend on t, which can be on another day than the

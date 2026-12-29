@@ -1471,6 +1471,24 @@ public class SessionScheduleTest {
         doOneSessionTest(schedule, "2024-03-30T16:45:00Z", "2024-03-31T01:30:00Z", "2024-03-31T15:45:00Z");
     }
 
+    @Test
+    public void testSessionTimeWithNextStartSkippedByDST() throws Exception {
+        // 02:00 does not exist on Sunday 2024-03-10 in New York, so that the next session starts at 03:00
+        String startTime = "02:00:00 America/New_York";
+        String endTime = "01:00:00 America/New_York";
+        SessionSchedule schedule = newSessionSchedule(startTime, endTime, null, null);
+        doOneSessionTest(schedule, "2024-03-09T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+        schedule = newSessionSchedule(startTime, endTime, "Sunday", "Sunday");
+        doOneSessionTest(schedule, "2024-03-03T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+
+        SessionSettings settings = new SessionSettings();
+        settings.setString(Session.SETTING_START_TIME, startTime);
+        settings.setString(Session.SETTING_END_TIME, endTime);
+        settings.setString(Session.SETTING_WEEKDAYS, "Sat,Sun");
+        schedule = new DefaultSessionSchedule(settings, new SessionID("FIX.4.2", "SENDER", "TARGET"));
+        doOneSessionTest(schedule, "2024-03-09T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+    }
+
     /**
      * Goes from one session start to the next one. Only times up to the end are in the session.
      */
