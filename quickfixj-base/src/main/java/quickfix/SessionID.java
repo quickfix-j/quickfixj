@@ -205,6 +205,8 @@ public class SessionID implements Serializable {
     }
 
     /**
+     * Returns whether the session uses FIXT 1.1.
+     *
      * @return true if session version if FIXT 1.1 or newer.
      */
     public boolean isFIXT() {
@@ -214,9 +216,10 @@ public class SessionID implements Serializable {
     /**
      * Populate the sessionID from a string.
      *
-     * @param sessionIDString
+     * @param sessionIDString the textual session identifier
      * @return the sessionIDString
      */
+    @SuppressWarnings("DoNotCallSuggester")
     public String fromString(String sessionIDString) {
         throw new UnsupportedOperationException("Unsupported QuickFIX feature: use SessionID constructor instead.");
     }

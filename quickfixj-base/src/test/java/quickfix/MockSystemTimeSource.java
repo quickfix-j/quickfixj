@@ -33,7 +33,7 @@ public class MockSystemTimeSource implements SystemTimeSource {
     }
 
     public MockSystemTimeSource(long time) {
-        setSystemTimes(time);
+        systemTimes = new long[] { time };
     }
 
     public void setSystemTimes(long[] times) {

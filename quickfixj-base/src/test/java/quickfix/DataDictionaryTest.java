@@ -27,9 +27,16 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.sun.net.httpserver.HttpServer;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -48,6 +55,7 @@ import quickfix.field.NoHops;
 public class DataDictionaryTest {
 
     @Rule
+    @SuppressWarnings("deprecation")
     public final ExpectedException expectedException = ExpectedException.none();
 
     @Test
@@ -718,8 +726,50 @@ public class DataDictionaryTest {
     }
 
     @Test
-    public void shouldLoadDictionaryWhenExternalDTDisEnabled() throws ConfigError {
-        ExternalDtdDataDictionaryLoader.load("FIX_External_DTD.xml");
+    public void shouldLoadDictionaryWhenExternalDTDisEnabled() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger dtdRequests = new AtomicInteger();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            byte[] dictionary;
+            try (InputStream input = getClass().getResourceAsStream("/FIX_External_DTD.xml");
+                    ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                assertNotNull(input);
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                }
+                dictionary = new String(output.toByteArray(), StandardCharsets.UTF_8)
+                        .replace("http://www.w3.org/Math/DTD/mathml1/mathml.dtd", baseUrl + "/mathml.dtd")
+                        .replace("\"Account\"", "\"&account;\"")
+                        .getBytes(StandardCharsets.UTF_8);
+            }
+            server.createContext("/dictionary.xml", exchange -> {
+                exchange.sendResponseHeaders(200, dictionary.length);
+                try {
+                    exchange.getResponseBody().write(dictionary);
+                } finally {
+                    exchange.close();
+                }
+            });
+            server.createContext("/mathml.dtd", exchange -> {
+                dtdRequests.incrementAndGet();
+                byte[] dtd = "<!ENTITY account \"Account\">".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, dtd.length);
+                try {
+                    exchange.getResponseBody().write(dtd);
+                } finally {
+                    exchange.close();
+                }
+            });
+            server.start();
+            DataDictionary dictionaryWithExternalDtd = ExternalDtdDataDictionaryLoader.load(baseUrl + "/dictionary.xml");
+            assertEquals("Account", dictionaryWithExternalDtd.getFieldName(1));
+            assertTrue("The external DTD must be fetched", dtdRequests.get() > 0);
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

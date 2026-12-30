@@ -62,8 +62,6 @@ public /*abstract*/ class Field<T> implements Serializable {
 
     /**
      * Sets the field's value to the given object.
-     *
-     * @param object
      */
     protected void setObject(T object) {
         this.object = object;
@@ -101,13 +99,15 @@ public /*abstract*/ class Field<T> implements Serializable {
         return object.toString();
     }
 
+    @Override
     public boolean equals(Object object) {
-        return super.equals(object)
-                || object instanceof Field
-                   && tag == ((Field<?>) object).getField()
-                   && getObject().equals(((Field<?>) object).getObject());
+        return this == object
+                || (object instanceof Field
+                    && tag == ((Field<?>) object).getField()
+                    && getObject().equals(((Field<?>) object).getObject()));
     }
 
+    @Override
     public int hashCode() {
         return object.hashCode();
     }

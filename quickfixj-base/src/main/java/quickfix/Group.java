@@ -41,6 +41,7 @@ public class Group extends FieldMap {
      *
      * @param group the group to copy
      */
+    @SuppressWarnings("this-escape")
     public Group(Group group) {
         this(group.getFieldTag(), group.delim(), group.getFieldOrder());
         setFields(group);
@@ -51,9 +52,9 @@ public class Group extends FieldMap {
      * Create a group with the specified count and delimiter fields and
      * field ordering.
      *
-     * @param field
-     * @param delim
-     * @param order
+     * @param field the count field tag
+     * @param delim the delimiter tag
+     * @param order the group's field ordering
      */
     public Group(int field, int delim, int[] order) {
         super(order);
@@ -62,14 +63,18 @@ public class Group extends FieldMap {
     }
 
     /**
-     * @return the group delimiter tag number.
+     * Returns the group delimiter tag number.
+     *
+     * @return the group delimiter tag number
      */
     public int delim() {
         return delim;
     }
 
     /**
-     * @return the count field tag.
+     * Returns the count field tag.
+     *
+     * @return the count field tag
      */
     public int getFieldTag() {
         return field.getTag();

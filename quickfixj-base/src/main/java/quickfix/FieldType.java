@@ -73,6 +73,7 @@ public enum FieldType {
     }
 
     @Override
+    @SuppressWarnings("EnumOrdinal")
     public String toString() {
         return getClass().getSimpleName() + "[" + name() + "," + javaType + "," + ordinal() + "]";
     }

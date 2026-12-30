@@ -49,7 +49,7 @@ public class IncorrectDataFormat extends Exception implements HasFieldAndReason 
     /**
      * This constructor is here for QF JNI compatibility.
      *
-     * @param message
+     * @param message the exception message
      */
     public IncorrectDataFormat(final String message) {
         this(0, null, message);

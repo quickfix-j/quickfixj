@@ -121,6 +121,7 @@ public abstract class FieldMap implements Serializable, Iterable<Field<?>> {
             return index > -1 ? index : Integer.MAX_VALUE; // unspecified fields are last
         }
 
+        @Override
         public int compare(Integer tag1, Integer tag2) {
             int rank1 = rank(tag1, getFieldOrder());
             int rank2 = rank(tag2, getFieldOrder());
@@ -604,6 +605,7 @@ public abstract class FieldMap implements Serializable, Iterable<Field<?>> {
      * @deprecated use {@linkplain #groupKeys()} instead
      */
     @Deprecated
+    @SuppressWarnings("InlineMeSuggester")
     public Iterator<Integer> groupKeyIterator() {
         return groupKeys().iterator();
     }

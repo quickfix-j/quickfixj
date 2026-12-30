@@ -49,6 +49,7 @@ import static org.junit.Assert.fail;
 public class FieldConvertersTest {
 
     @Rule
+    @SuppressWarnings("deprecation")
     public ExpectedException expectedException = ExpectedException.none();
 
     @Test

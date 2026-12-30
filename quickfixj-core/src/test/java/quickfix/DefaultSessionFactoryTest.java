@@ -131,6 +131,23 @@ public class DefaultSessionFactoryTest {
         }
     }
 
+    @Test
+    public void testFixt11WithFix50Sp1DataDictionaryValidation() throws Exception {
+        SessionID sessionID = new SessionID(FixVersions.BEGINSTRING_FIXT11, "DSE", "OMS");
+        setUpDefaultSettings(sessionID);
+        settings.setBool(sessionID, Session.SETTING_USE_DATA_DICTIONARY, true);
+        settings.setString(sessionID, Session.SETTING_TRANSPORT_DATA_DICTIONARY, "FIXT11.xml");
+        settings.setString(sessionID, Session.SETTING_DEFAULT_APPL_VER_ID, ApplVerID.FIX50SP1);
+        settings.setString(sessionID, Session.SETTING_APP_DATA_DICTIONARY, "FIX50SP1.xml");
+
+        try (Session session = factory.create(sessionID, settings)) {
+            DataDictionaryProvider provider = session.getDataDictionaryProvider();
+            assertNotNull(provider.getSessionDataDictionary(FixVersions.BEGINSTRING_FIXT11));
+            assertNotNull(provider.getApplicationDataDictionary(new ApplVerID(ApplVerID.FIX50SP1)));
+            assertTrue(session.isUsingDataDictionary());
+        }
+    }
+
     /**
      * Tests that validation settings are applied when no explicit AppDataDictionary is defined.
      * QFJ-981

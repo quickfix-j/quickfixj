@@ -66,12 +66,14 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.util.List;
 
 /**
  * Represents a FIX message.
  */
+@SuppressWarnings("this-escape")
 public class Message extends FieldMap {
 
     static final long serialVersionUID = -3193357271891865972L;
@@ -128,11 +130,13 @@ public class Message extends FieldMap {
         return new Header();
     }
 
+    @SuppressWarnings("DoNotCallSuggester")
     public static boolean InitializeXML(String url) {
         throw new UnsupportedOperationException();
     }
 
     @Override
+    @SuppressWarnings("ClassNewInstance")
     public Object clone() {
         try {
             final Message message = getClass().newInstance();
@@ -345,7 +349,7 @@ public class Message extends FieldMap {
      * probably not sufficient for production use, but is more intended
      * for diagnostics and debugging. THIS IS NOT FIXML.
      *
-     * @param dataDictionary
+     * @param dataDictionary the dictionary used to map tags to names
      * @return the XML representation of the message
      */
     public String toXML(DataDictionary dataDictionary) {
@@ -359,7 +363,7 @@ public class Message extends FieldMap {
      *
      * @param indent specifies whether the Transformer may add additional
      *               whitespace when outputting the result tree
-     * @param dataDictionary
+     * @param dataDictionary the dictionary used to map tags to names
      * @return the XML representation of the message
      */
     public String toXML(DataDictionary dataDictionary, boolean indent) {
@@ -385,7 +389,7 @@ public class Message extends FieldMap {
                 serializer.setOutputProperty(OutputKeys.INDENT, "no");
             }
             serializer.transform(domSource, streamResult);
-            return out.toString();
+            return new String(out.toByteArray(), StandardCharsets.ISO_8859_1);
         } catch (final Exception e) {
             throw new RuntimeException(e);
         }

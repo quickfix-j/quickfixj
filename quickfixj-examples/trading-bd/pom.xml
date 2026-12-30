@@ -1,0 +1,44 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>org.quickfixj</groupId>
+		<artifactId>quickfixj-examples</artifactId>
+		<version>3.0.3-oms.1</version>
+	</parent>
+
+	<artifactId>quickfixj-examples-trading-bd</artifactId>
+	<packaging>bundle</packaging>
+
+	<name>QuickFIX/J Examples - Trading BD (DSE-BD and CSE-BD)</name>
+	<description>QuickFIX/J example application - DSE-BD (Dhaka Stock Exchange) and CSE-BD (Chittagong Stock Exchange) with ITCH and FAST for streaming</description>
+	<url>http://www.quickfixj.org</url>
+
+	<properties>
+		<mainClass>quickfix.examples.trading.bd.TradingBdMain</mainClass>
+	</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter-engine</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.slf4j</groupId>
+			<artifactId>slf4j-jdk14</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-shade-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<artifactId>maven-source-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+</project>

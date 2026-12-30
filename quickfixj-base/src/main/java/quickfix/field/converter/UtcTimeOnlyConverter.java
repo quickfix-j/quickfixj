@@ -34,6 +34,7 @@ import java.util.Date;
 /**
  * Convert between a time and a String.
  */
+@SuppressWarnings("this-escape")
 public class UtcTimeOnlyConverter extends AbstractDateTimeConverter {
 
     static final String TYPE = "time";
