@@ -465,6 +465,10 @@ public abstract class FieldMap implements Serializable, Iterable<Field<?>> {
                 clones.add(clone);
             }
             groups.put(entry.getKey(), clones);
+            final Field<?> count = fields.get(entry.getKey());
+            if (count instanceof StringField) {
+                fields.put(entry.getKey(), new StringField(entry.getKey(), ((StringField) count).getValue()));
+            }
         }
     }
 
