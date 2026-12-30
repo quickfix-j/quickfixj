@@ -29,6 +29,7 @@ import java.text.DateFormat;
 import java.text.DateFormatSymbols;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
@@ -1437,6 +1438,82 @@ public class SessionScheduleTest {
         // November,7 -> Friday
         doIsSessionTimeTest(schedule, true, 2008, Calendar.NOVEMBER, 7, 17, 0, 0,
                 TimeZone.getTimeZone("America/New_York"));
+    }
+
+    @Test
+    public void testSessionTimeUsingDifferentTimeZones() throws Exception {
+        // the end is on the next day in New York
+        SessionSchedule schedule = newSessionSchedule("23:00:00 Europe/London", "17:00:00 America/New_York", null, null);
+        doOneSessionTest(schedule, "2024-01-09T23:00:00Z", "2024-01-10T22:00:00Z", "2024-01-10T23:00:00Z");
+        doOneSessionTest(schedule, "2024-07-09T22:00:00Z", "2024-07-10T21:00:00Z", "2024-07-10T22:00:00Z");
+        // start and end are on the same day, but the next day starts earlier in Zurich
+        schedule = newSessionSchedule("08:00:00 Europe/London", "17:00:00 Europe/Zurich", null, null);
+        doOneSessionTest(schedule, "2024-01-10T08:00:00Z", "2024-01-10T16:00:00Z", "2024-01-11T08:00:00Z");
+        // the end is already on the next day in Tokyo
+        schedule = newSessionSchedule("08:00:00 America/New_York", "06:00:00 Asia/Tokyo", null, null);
+        doOneSessionTest(schedule, "2024-01-10T13:00:00Z", "2024-01-10T21:00:00Z", "2024-01-11T13:00:00Z");
+    }
+
+    @Test
+    public void testSessionTimeWithDayUsingDifferentTimeZones() throws Exception {
+        // 2024-01-09 is a Tuesday
+        SessionSchedule schedule = newSessionSchedule("08:00:00 America/New_York", "11:00:00 Asia/Tokyo", "Tuesday", "Friday");
+        doOneSessionTest(schedule, "2024-01-09T13:00:00Z", "2024-01-12T02:00:00Z", "2024-01-16T13:00:00Z");
+        // https://github.com/quickfix-j/quickfixj/issues/1146, 2026-02-22 is a Sunday
+        schedule = newSessionSchedule("13:00:00 Australia/Victoria", "17:00:00 America/New_York", "Sunday", "Saturday");
+        doOneSessionTest(schedule, "2026-02-22T02:00:00Z", "2026-02-28T22:00:00Z", "2026-03-01T02:00:00Z");
+    }
+
+    @Test
+    public void testSessionTimeWithEndSkippedByDST() throws Exception {
+        // 02:30 does not exist on 2024-03-31 in Zurich
+        SessionSchedule schedule = newSessionSchedule("17:45:00 Europe/Zurich", "02:30:00 Europe/Zurich", null, null);
+        doOneSessionTest(schedule, "2024-03-30T16:45:00Z", "2024-03-31T01:30:00Z", "2024-03-31T15:45:00Z");
+    }
+
+    @Test
+    public void testSessionTimeWithNextStartSkippedByDST() throws Exception {
+        // 02:00 does not exist on Sunday 2024-03-10 in New York, so that the next session starts at 03:00
+        String startTime = "02:00:00 America/New_York";
+        String endTime = "01:00:00 America/New_York";
+        SessionSchedule schedule = newSessionSchedule(startTime, endTime, null, null);
+        doOneSessionTest(schedule, "2024-03-09T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+        schedule = newSessionSchedule(startTime, endTime, "Sunday", "Sunday");
+        doOneSessionTest(schedule, "2024-03-03T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+
+        SessionSettings settings = new SessionSettings();
+        settings.setString(Session.SETTING_START_TIME, startTime);
+        settings.setString(Session.SETTING_END_TIME, endTime);
+        settings.setString(Session.SETTING_WEEKDAYS, "Sat,Sun");
+        schedule = new DefaultSessionSchedule(settings, new SessionID("FIX.4.2", "SENDER", "TARGET"));
+        doOneSessionTest(schedule, "2024-03-09T07:00:00Z", "2024-03-10T06:00:00Z", "2024-03-10T07:00:00Z");
+    }
+
+    /**
+     * Goes from one session start to the next one. Only times up to the end are in the session.
+     */
+    private void doOneSessionTest(SessionSchedule schedule, String start, String end, String nextStart) {
+        Calendar startTime = SystemTime.getUtcCalendar(Instant.parse(start).toEpochMilli());
+        long endTime = Instant.parse(end).toEpochMilli();
+        for (long time = startTime.getTimeInMillis(); time < Instant.parse(nextStart).toEpochMilli(); time += 5 * 60_000L) {
+            Calendar now = SystemTime.getUtcCalendar(time);
+            mockSystemTimeSource.setTime(now);
+            String message = schedule + " at " + now.toInstant();
+            assertEquals(message, time <= endTime, schedule.isSessionTime());
+            assertEquals(message, time <= endTime, schedule.isSameSession(startTime, now));
+        }
+    }
+
+    private SessionSchedule newSessionSchedule(String startTime, String endTime, String startDay, String endDay)
+            throws Exception {
+        SessionSettings settings = new SessionSettings();
+        settings.setString(Session.SETTING_START_TIME, startTime);
+        settings.setString(Session.SETTING_END_TIME, endTime);
+        if (startDay != null) {
+            settings.setString(Session.SETTING_START_DAY, startDay);
+            settings.setString(Session.SETTING_END_DAY, endDay);
+        }
+        return new DefaultSessionSchedule(settings, new SessionID("FIX.4.2", "SENDER", "TARGET"));
     }
 
     // https://github.com/quickfix-j/quickfixj/issues/486

@@ -195,53 +195,49 @@ public class DefaultSessionSchedule implements SessionSchedule {
         Calendar intervalStart = timeInterval.getStart();
         intervalStart.setTimeZone(startTime.getTimeZone());
         intervalStart.setTimeInMillis(t.getTimeInMillis());
-        intervalStart.set(Calendar.HOUR_OF_DAY, startTime.getHour());
-        intervalStart.set(Calendar.MINUTE, startTime.getMinute());
-        intervalStart.set(Calendar.SECOND, startTime.getSecond());
-        intervalStart.set(Calendar.MILLISECOND, 0);
+        setTimeOfDay(intervalStart, startTime);
 
-        Calendar intervalEnd = timeInterval.getEnd();
-        intervalEnd.setTimeZone(endTime.getTimeZone());
-        intervalEnd.setTimeInMillis(t.getTimeInMillis());
-        intervalEnd.set(Calendar.HOUR_OF_DAY, endTime.getHour());
-        intervalEnd.set(Calendar.MINUTE, endTime.getMinute());
-        intervalEnd.set(Calendar.SECOND, endTime.getSecond());
-        intervalEnd.set(Calendar.MILLISECOND, 0);
-
+        // add() keeps a time of day that was shifted by a change to daylight saving time, so set it again each time
         if (isWeekdaySession) {
             while (intervalStart.getTimeInMillis() > t.getTimeInMillis() ||
                     !validDayOfWeek(intervalStart)) {
                 intervalStart.add(Calendar.DAY_OF_WEEK, -1);
-                intervalEnd.add(Calendar.DAY_OF_WEEK, -1);
+                setTimeOfDay(intervalStart, startTime);
             }
+        } else if (isSet(startTime.getDay())) {
+            intervalStart.set(Calendar.DAY_OF_WEEK, startTime.getDay());
+            if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
+                intervalStart.add(Calendar.WEEK_OF_YEAR, -1);
+                setTimeOfDay(intervalStart, startTime);
+            }
+        } else if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
+            intervalStart.add(Calendar.DAY_OF_YEAR, -1);
+            setTimeOfDay(intervalStart, startTime);
+        }
 
-            while (intervalEnd.getTimeInMillis() <= intervalStart.getTimeInMillis()) {
-                intervalEnd.add(Calendar.DAY_OF_WEEK, 1);
-            }
-
-        } else {
-            if (isSet(startTime.getDay())) {
-                intervalStart.set(Calendar.DAY_OF_WEEK, startTime.getDay());
-                if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
-                    intervalStart.add(Calendar.WEEK_OF_YEAR, -1);
-                    intervalEnd.add(Calendar.WEEK_OF_YEAR, -1);
-                }
-            } else if (intervalStart.getTimeInMillis() > t.getTimeInMillis()) {
-                intervalStart.add(Calendar.DAY_OF_YEAR, -1);
-                intervalEnd.add(Calendar.DAY_OF_YEAR, -1);
-            }
-
-            if (isSet(endTime.getDay())) {
-                intervalEnd.set(Calendar.DAY_OF_WEEK, endTime.getDay());
-                if (intervalEnd.getTimeInMillis() <= intervalStart.getTimeInMillis()) {
-                    intervalEnd.add(Calendar.WEEK_OF_MONTH, 1);
-                }
-            } else if (intervalEnd.getTimeInMillis() <= intervalStart.getTimeInMillis()) {
-                intervalEnd.add(Calendar.DAY_OF_WEEK, 1);
-            }
+        // The end is the first one after the start. It must not depend on t, which can be on another day than the
+        // start, especially if start and end have different time zones.
+        Calendar intervalEnd = timeInterval.getEnd();
+        intervalEnd.setTimeZone(endTime.getTimeZone());
+        intervalEnd.setTimeInMillis(intervalStart.getTimeInMillis());
+        setTimeOfDay(intervalEnd, endTime);
+        if (isSet(endTime.getDay())) {
+            intervalEnd.set(Calendar.DAY_OF_WEEK, endTime.getDay());
+        }
+        if (intervalEnd.getTimeInMillis() <= intervalStart.getTimeInMillis()) {
+            intervalEnd.add(Calendar.DAY_OF_YEAR, isSet(endTime.getDay()) ? 7 : 1);
+            // add() can shift the time of day if it is skipped by a change to daylight saving time
+            setTimeOfDay(intervalEnd, endTime);
         }
 
         return timeInterval;
+    }
+
+    private static void setTimeOfDay(Calendar calendar, TimeEndPoint time) {
+        calendar.set(Calendar.HOUR_OF_DAY, time.getHour());
+        calendar.set(Calendar.MINUTE, time.getMinute());
+        calendar.set(Calendar.SECOND, time.getSecond());
+        calendar.set(Calendar.MILLISECOND, 0);
     }
 
     private static class TimeInterval {
