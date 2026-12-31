@@ -17,31 +17,22 @@
  * are not clear to you.
  ******************************************************************************/
 
-package org.quickfixj.codegenerator;
+package quickfix.mina.ssl;
 
-import org.apache.maven.plugin.logging.Log;
+import javax.net.ssl.SSLContext;
+import java.security.GeneralSecurityException;
 
-public class MavenMessageCodeGenerator extends MessageCodeGenerator {
+/**
+ * Provides the {@link SSLContext} for an SSL-enabled session or acceptor address.
+ * The default is {@link SSLContextFactory#getInstance(SSLConfig)}.
+ */
+@FunctionalInterface
+public interface SSLContextProvider {
 
-    private Log log;
-
-    public Log getLog() {
-        return log;
-    }
-
-    public void setLog(Log log) {
-        this.log = log;
-    }
-
-    protected void logInfo(String msg) {
-        log.info(msg);
-    }
-
-    protected void logDebug(String msg) {
-        log.debug(msg);
-    }
-
-    protected void logError(String msg, Throwable e) {
-        log.error(msg, e);
-    }
+    /**
+     * @param sslConfig the SSL configuration of the session or acceptor address
+     * @return an initialized SSL context, never null
+     * @throws GeneralSecurityException if the context cannot be created
+     */
+    SSLContext getSSLContext(SSLConfig sslConfig) throws GeneralSecurityException;
 }
