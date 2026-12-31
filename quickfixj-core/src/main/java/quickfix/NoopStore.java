@@ -20,6 +20,7 @@
 
 package quickfix;
 
+import java.time.Instant;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
@@ -31,19 +32,19 @@ import java.util.Date;
  */
 public class NoopStore implements MessageStore {
 
+    private Date creationTime = Date.from(Instant.ofEpochMilli(SystemTime.currentTimeMillis()));
     private int nextSenderMsgSeqNum = 1;
     private int nextTargetMsgSeqNum = 1;
-    private Calendar creationTimeCalendar = SystemTime.getUtcCalendar();
 
     public void get(int startSequence, int endSequence, Collection<String> messages) {
     }
 
     public Date getCreationTime() {
-        return creationTimeCalendar.getTime();
+        return creationTime;
     }
 
     public Calendar getCreationTimeCalendar() {
-        return creationTimeCalendar;
+        return SystemTime.getUtcCalendar(creationTime);
     }
 
     public int getNextSenderMsgSeqNum() {
@@ -63,9 +64,9 @@ public class NoopStore implements MessageStore {
     }
 
     public void reset() {
+        creationTime = Date.from(Instant.ofEpochMilli(SystemTime.currentTimeMillis()));
         nextSenderMsgSeqNum = 1;
         nextTargetMsgSeqNum = 1;
-        creationTimeCalendar = SystemTime.getUtcCalendar();
     }
 
     public boolean set(int sequence, String message) {
