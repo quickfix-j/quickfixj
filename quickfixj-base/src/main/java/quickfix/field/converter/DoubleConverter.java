@@ -30,6 +30,7 @@ import java.util.Locale;
  * Converts between a double and a String.
  */
 public class DoubleConverter {
+    private static final int MAX_PADDING = 14;
     private static final ThreadLocal<DecimalFormat[]> THREAD_DECIMAL_FORMATS = new ThreadLocal<>();
 
     /**
@@ -44,13 +45,13 @@ public class DoubleConverter {
     }
 
     static DecimalFormat getDecimalFormat(int padding) {
-        if (padding > 14) {
+        if (padding > MAX_PADDING) {
             // FieldConvertError not supported in setDouble methods on Message
-            throw new RuntimeError("maximum padding of 14 zeroes is supported: " + padding);
+            throw new RuntimeError("maximum padding of " + MAX_PADDING + " zeroes is supported: " + padding);
         }
         DecimalFormat[] decimalFormats = THREAD_DECIMAL_FORMATS.get();
         if (decimalFormats == null) {
-            decimalFormats = new DecimalFormat[14];
+            decimalFormats = new DecimalFormat[MAX_PADDING + 1];
             THREAD_DECIMAL_FORMATS.set(decimalFormats);
         }
         DecimalFormat f = decimalFormats[padding];
@@ -59,7 +60,7 @@ public class DoubleConverter {
             for (int i = 0; i < padding; i++) {
                 buffer.append('0');
             }
-            for (int i = padding; i < 14; i++) {
+            for (int i = padding; i < MAX_PADDING; i++) {
                 buffer.append('#');
             }
             f = new DecimalFormat(buffer.toString());
